@@ -42,23 +42,35 @@ The proposed solution follows an event-driven AWS architecture so that large ima
 
 ![Proposed MARSTRIAGE-AI AWS architecture](../images/2-Proposal/mars-triage-aws-architecture.png)
 
-*Proposed architecture using AWS service icons; not a deployed-resource inventory. Solid arrows indicate requests, data or workflow sequence. Dashed arrows indicate control, access or failure paths.*
+*Proposed AWS design. The browser transfers files directly through S3. Step Functions runs inference in a private subnet on Fargate.*
 
 #### End-to-End Workflow
 
-![Proposed end-to-end workflow](../images/2-Proposal/mars-triage-end-to-end-workflow.png)
+The browser requests a job through API Gateway and Lambda, then uploads the image directly to S3 using a signed URL. EventBridge passes the upload event to Step Functions, which starts inference on ECS Fargate. The browser checks the job status through the API and downloads the segmentation mask and uncertainty map from S3.
 
-*Figure: Proposed end-to-end workflow, from authentication and image upload to inference results and human review.*
+![AWS image workflow: DynamoDB tracks job status while S3 stores the input image and the results from Fargate.](../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
 
-1. The user signs in through an Amazon Cognito user pool.
-2. The dashboard calls API Gateway over HTTPS using an access token. The JWT authorizer validates the token; an API Lambda function checks job ownership, creates a DynamoDB job record and returns a job ID and short-lived S3 upload URL.
-3. The browser uploads the permitted image directly to the private input bucket using the presigned URL; image data does not pass through API Gateway.
-4. An S3 Object Created event is matched by an EventBridge rule restricted to the input bucket and approved prefix.
-5. EventBridge starts an AWS Step Functions Standard workflow. The workflow checks the job ID/object identity and uses conditional state updates to prevent duplicate processing.
-6. A Lambda preprocessing state validates the actual file and prepares the inference input, storing intermediate data in S3 where required.
-7. Step Functions starts an ECS task on AWS Fargate using the synchronous RunTask integration and waits for completion. The task pulls the versioned image from ECR and reads the authorized S3 input. A Lambda container remains an alternative if benchmarks justify it.
-8. The inference task writes the segmentation mask and uncertainty map to the private results bucket. The workflow validates completion and records output locations, model version, review decision and status in DynamoDB.
-9. The dashboard polls the authenticated job API and uses authorized, short-lived presigned GET URLs to retrieve results. Human review updates are stored separately from ground truth.
+[Open the full-size diagram](../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
+
+**A. Sign in and upload**
+
+1. **Create a job.** After Cognito sign-in, the browser calls `POST /jobs`. API Gateway validates the access token. Lambda saves the owner, job ID, input key and `PENDING_UPLOAD` status in DynamoDB, then returns the ID and a short-lived presigned PUT URL.
+2. **Upload directly to S3.** The browser uploads the image to the assigned key in a private, versioned input bucket. The signed request requires `If-None-Match: *` to prevent overwrites.
+
+**B. Process the image**
+
+3. **Start processing.** EventBridge matches S3 `Object Created` events for the input prefix only. It forwards the bucket, key and version ID to a Step Functions Standard workflow. Writes to the results bucket do not start another job.
+4. **Prevent duplicate runs.** The workflow checks the input key and conditionally changes the DynamoDB record from `PENDING_UPLOAD` to `PROCESSING`, saving the version ID. Duplicate executions stop here.
+5. **Validate the image.** Lambda checks the size, format and dimensions of that exact version. Invalid images go to `FAILED` without starting a container.
+6. **Run inference.** Step Functions uses `ecs:runTask.sync` to wait for an ECS task on Fargate. The task pulls the versioned model container from ECR, reads the validated image and writes a segmentation mask and a pixel-level uncertainty map to private S3 storage.
+7. **Decide whether to request review.** After a successful task exit, the workflow verifies both files and saves their keys, the model version and the uncertainty score in DynamoDB. A score at or above the threshold chosen on the validation set means `REVIEW_REQUIRED`. A lower score means `SUCCEEDED`.
+
+**C. Retrieve and review**
+
+8. **Display the results.** The browser polls `GET /jobs/{id}`. The API checks ownership and returns status. For either result state, it includes short-lived presigned GET URLs. The dashboard downloads both files from S3 and overlays the mask on the original image.
+9. **Record feedback.** For flagged images, an authorized reviewer confirms or corrects the prediction through the API. DynamoDB stores the decision against the job and model version, without changing the original mask or ground truth.
+
+**Failure handling.** If EventBridge cannot start the workflow after delivery retries, it sends the event to the SQS dead-letter queue. Once processing starts, Step Functions retries transient errors within a limit. Unrecoverable processing errors set the job to `FAILED` without exposing partial results.
 
 #### AWS Services Used
 

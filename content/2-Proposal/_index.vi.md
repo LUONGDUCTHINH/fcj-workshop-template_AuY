@@ -40,25 +40,37 @@ Giải pháp đề xuất áp dụng kiến trúc hướng sự kiện trên AWS
 
 **Sơ đồ kiến trúc**
 
-![Kiến trúc AWS đề xuất cho MARSTRIAGE-AI](../../images/2-Proposal/mars-triage-aws-architecture.png)
+![Kiến trúc AWS đề xuất cho MARSTRIAGE-AI](../../images/2-Proposal/mars-triage-aws-architecture.vi.png)
 
-*Sơ đồ kiến trúc đề xuất sử dụng biểu tượng dịch vụ AWS, không phải danh sách tài nguyên đã triển khai. Mũi tên liền thể hiện yêu cầu, dữ liệu hoặc thứ tự workflow; mũi tên nét đứt thể hiện đường kiểm soát, truy cập hoặc xử lý lỗi.*
+*Kiến trúc AWS đề xuất. Trình duyệt truyền tệp trực tiếp qua S3. Step Functions khởi chạy tác vụ suy luận trên Fargate trong mạng con riêng.*
 
 #### Quy trình hoạt động end-to-end
 
-![Quy trình hoạt động end-to-end đề xuất](../../images/2-Proposal/mars-triage-end-to-end-workflow.png)
+Trình duyệt gửi yêu cầu xử lý qua API Gateway và Lambda, sau đó dùng URL có chữ ký để tải ảnh trực tiếp lên S3. EventBridge chuyển sự kiện tải ảnh lên cho Step Functions để khởi chạy tác vụ suy luận trên ECS Fargate. Trình duyệt tra cứu trạng thái qua API và tải mặt nạ phân vùng cùng bản đồ độ bất định từ S3.
 
-*Hình: Quy trình đề xuất từ xác thực và tải ảnh đến kết quả inference và kiểm tra bởi con người.*
+![Quy trình xử lý ảnh trên AWS: DynamoDB lưu trạng thái tác vụ, còn S3 lưu ảnh đầu vào và kết quả suy luận trên Fargate.](../../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
 
-1. Người dùng đăng nhập thông qua Amazon Cognito user pool.
-2. Dashboard gọi API Gateway qua HTTPS với access token. JWT authorizer xác thực token; API Lambda kiểm tra quyền sở hữu job, tạo bản ghi job trên DynamoDB và trả về job ID cùng URL upload S3 có thời hạn ngắn.
-3. Trình duyệt upload ảnh được phép trực tiếp vào input bucket riêng tư qua presigned URL; dữ liệu ảnh không đi qua API Gateway.
-4. Sự kiện S3 Object Created được lọc bởi EventBridge rule giới hạn theo input bucket và prefix cho phép.
-5. EventBridge khởi chạy AWS Step Functions Standard workflow. Workflow kiểm tra job ID/định danh object và cập nhật trạng thái có điều kiện để tránh xử lý trùng lặp.
-6. Lambda thuộc bước tiền xử lý kiểm tra tệp thực tế, chuẩn bị dữ liệu inference và lưu dữ liệu trung gian trên S3 khi cần.
-7. Step Functions sử dụng tích hợp RunTask đồng bộ để khởi chạy ECS task trên AWS Fargate và chờ hoàn thành. Task lấy image đã được quản lý phiên bản từ ECR và đọc dữ liệu S3 được cấp quyền. Lambda container vẫn là phương án thay thế nếu benchmark chứng minh phù hợp.
-8. Inference task ghi segmentation mask và uncertainty map vào results bucket riêng tư. Workflow xác minh hoàn thành và lưu vị trí kết quả, phiên bản model, quyết định review và trạng thái vào DynamoDB.
-9. Dashboard định kỳ truy vấn API job đã xác thực và sử dụng presigned GET URL có quyền, thời hạn ngắn để lấy kết quả. Dữ liệu human review được lưu tách biệt với ground truth.
+[Xem sơ đồ ở kích thước đầy đủ](../../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
+
+**A. Đăng nhập và tải ảnh lên**
+
+1. **Tạo tác vụ.** Sau khi người dùng đăng nhập qua Cognito, trình duyệt gọi `POST /jobs`. API Gateway xác thực token truy cập. Lambda ghi chủ sở hữu, mã tác vụ, khóa ảnh đầu vào và trạng thái `PENDING_UPLOAD` vào DynamoDB, rồi trả về mã tác vụ cùng URL PUT có chữ ký và thời hạn ngắn.
+2. **Tải ảnh trực tiếp lên S3.** Trình duyệt ghi ảnh vào đúng khóa được cấp trong bucket đầu vào riêng tư đã bật tính năng quản lý phiên bản. Yêu cầu đã ký bắt buộc có tiêu đề `If-None-Match: *` để tránh ghi đè.
+
+**B. Xử lý ảnh**
+
+3. **Bắt đầu xử lý.** EventBridge chỉ nhận sự kiện S3 `Object Created` có tiền tố dành cho ảnh đầu vào, rồi chuyển tên bucket, khóa và mã phiên bản ảnh cho quy trình Standard của Step Functions. Việc ghi tệp vào bucket kết quả không kích hoạt tác vụ mới.
+4. **Ngăn xử lý trùng.** Sau khi đối chiếu khóa ảnh, quy trình chỉ ghi mã phiên bản và chuyển trạng thái trong DynamoDB từ `PENDING_UPLOAD` sang `PROCESSING` nếu tác vụ vẫn đang chờ tải lên. Các lượt xử lý trùng dừng tại đây.
+5. **Kiểm tra ảnh.** Lambda kiểm tra dung lượng, định dạng và kích thước theo pixel của đúng phiên bản ảnh đã ghi nhận. Nếu ảnh không hợp lệ, tác vụ chuyển sang `FAILED` mà không khởi chạy container.
+6. **Chạy mô hình.** Step Functions dùng `ecs:runTask.sync` để khởi chạy và chờ tác vụ ECS trên Fargate. Tác vụ lấy đúng phiên bản container mô hình từ ECR, đọc ảnh đã kiểm tra và ghi mặt nạ phân vùng địa hình cùng bản đồ độ bất định theo từng pixel vào bucket S3 riêng tư.
+7. **Xác định ảnh cần kiểm tra.** Sau khi tác vụ ECS kết thúc thành công, quy trình xác minh cả hai tệp rồi lưu khóa S3, phiên bản mô hình và điểm bất định vào DynamoDB. Nếu điểm bằng hoặc vượt ngưỡng đã chọn trên tập xác thực, trạng thái là `REVIEW_REQUIRED`. Nếu thấp hơn ngưỡng, trạng thái là `SUCCEEDED`.
+
+**C. Xem và kiểm tra kết quả**
+
+8. **Hiển thị kết quả.** Trình duyệt gọi định kỳ `GET /jobs/{id}`. API kiểm tra quyền sở hữu trước khi trả về trạng thái. Với cả hai trạng thái có kết quả ở bước 7, API trả thêm URL GET có chữ ký và thời hạn ngắn. Trình duyệt tải hai tệp từ S3 rồi chồng mặt nạ lên ảnh gốc.
+9. **Lưu đánh giá.** Với ảnh được gắn cờ, người có quyền đánh giá xác nhận hoặc hiệu chỉnh dự đoán qua API. DynamoDB lưu quyết định theo mã tác vụ và phiên bản mô hình, giữ nguyên mặt nạ dự đoán ban đầu và nhãn gốc của bộ dữ liệu.
+
+**Xử lý lỗi.** Nếu EventBridge không thể khởi chạy quy trình sau các lần thử lại, sự kiện sẽ vào hàng đợi SQS dành cho lỗi chuyển phát. Khi quy trình đã bắt đầu, Step Functions thử lại có giới hạn với lỗi tạm thời. Nếu không thể khắc phục, quy trình ghi trạng thái `FAILED` và không cấp liên kết tải kết quả chưa hoàn chỉnh.
 
 #### Các dịch vụ AWS sử dụng
 
