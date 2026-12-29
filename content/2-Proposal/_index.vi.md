@@ -16,7 +16,7 @@ pre: " <b> 2. </b> "
 
 MarsTriage AI là đề xuất dự án nhóm kết hợp thị giác máy tính, hạ tầng AWS và AI đáng tin cậy. Dự án hướng đến phân tích ảnh rover Sao Hỏa bằng semantic segmentation, đánh giá độ bất định của dự đoán và đánh dấu các trường hợp khó cần con người kiểm tra. Dashboard sẽ hiển thị kết quả phân vùng, bản đồ độ bất định, đề xuất review và bằng chứng xử lý.
 
-Dự án dự kiến sử dụng bộ dữ liệu NASA AI4MARS, khởi đầu với khoảng 1.000–2.000 ảnh. Sản phẩm chính là demo end-to-end có kết quả đánh giá mô hình thực tế và quy trình triển khai cloud có thể tái lập. Đây là bản đề xuất ban đầu, không phải báo cáo xác nhận kết quả đã hoàn thành.
+Giai đoạn đầu dự kiến sử dụng khoảng 1.000–2.000 ảnh từ bộ dữ liệu AI4MARS của NASA. Nhóm đã có thể chạy mô hình và kiểm tra dự đoán trên máy cá nhân. Quy trình kết hợp S3, SQS và ECS dưới đây là phương án đề xuất cho AWS. Nhóm vẫn cần kiểm thử toàn bộ quy trình trên đám mây.
 
 ### 2. Phát biểu vấn đề
 
@@ -36,68 +36,47 @@ Quy trình đề xuất có thể hỗ trợ người review ưu tiên ảnh kh�
 
 ### 3. Kiến trúc giải pháp
 
-Giải pháp đề xuất áp dụng kiến trúc hướng sự kiện trên AWS để upload ảnh lớn và inference kéo dài không làm chặn API tương tác với người dùng. Thiết kế giữ EventBridge và Step Functions từ đề xuất ban đầu, đồng thời bổ sung Cognito, kiểm soát quyền sở hữu job và xử lý lỗi có kiểm soát. Region AWS và phương thức hosting frontend vẫn cần được chốt.
+Người dùng có thể tải ảnh từ xe tự hành lên rồi đóng trang trong lúc mô hình xử lý. Trình duyệt gửi yêu cầu tạo tác vụ qua API và tải ảnh trực tiếp lên Amazon S3. Một tiến trình trong mạng con riêng sẽ xử lý ảnh ở chế độ nền. Khi quay lại, người dùng có thể tra cứu kết quả bằng mã tác vụ.
 
-**Sơ đồ kiến trúc**
+**Sơ đồ kiến trúc AWS đề xuất**
 
-![Kiến trúc AWS đề xuất cho MARSTRIAGE-AI](../../images/2-Proposal/mars-triage-aws-architecture.vi.png)
+![Kiến trúc AWS của MarsTriage AI. API Gateway và Lambda quản lý tác vụ trong DynamoDB. S3 gửi thông báo đến SQS để tiến trình ECS trong mạng con riêng xử lý ảnh và lưu kết quả vào S3.](../../images/2-Proposal/mars-triage-aws-architecture.webp)
 
-*Kiến trúc AWS đề xuất. Trình duyệt truyền tệp trực tiếp qua S3. Step Functions khởi chạy tác vụ suy luận trên Fargate trong mạng con riêng.*
+[Xem sơ đồ kiến trúc ở kích thước đầy đủ](../../images/2-Proposal/mars-triage-aws-architecture.webp)
+
+*Hàng trên: yêu cầu API và trạng thái tác vụ. Hàng giữa: tải ảnh, xếp hàng và chạy mô hình. Hàng dưới: triển khai container và giám sát hệ thống.*
 
 #### Quy trình hoạt động end-to-end
 
-Trình duyệt gửi yêu cầu xử lý qua API Gateway và Lambda, sau đó dùng URL có chữ ký để tải ảnh trực tiếp lên S3. EventBridge chuyển sự kiện tải ảnh lên cho Step Functions để khởi chạy tác vụ suy luận trên ECS Fargate. Trình duyệt tra cứu trạng thái qua API và tải mặt nạ phân vùng cùng bản đồ độ bất định từ S3.
+1. **Tạo tác vụ.** Giao diện gọi `POST /jobs` qua Amazon API Gateway. AWS Lambda kiểm tra quyền truy cập, tạo bản ghi `PENDING_UPLOAD` trong Amazon DynamoDB rồi trả về mã tác vụ và URL tải lên có chữ ký, hiệu lực ngắn.
+2. **Tải ảnh lên.** Trình duyệt ghi ảnh trực tiếp vào đúng vị trí được cấp trong bucket S3 đầu vào. Khi có ảnh mới, S3 gửi tên bucket, khóa đối tượng và mã phiên bản ảnh đến Amazon SQS. Chỉ ảnh tải lên vùng đầu vào mới kích hoạt xử lý.
+3. **Chạy mô hình.** Tiến trình xử lý trên Amazon Elastic Container Service (ECS) đọc thông điệp từ SQS, đối chiếu ảnh với tác vụ và chỉ chuyển trạng thái sang `PROCESSING` nếu tác vụ đang chờ xử lý. Tiến trình tải ảnh từ S3, kiểm tra tính hợp lệ rồi chạy mô hình phân vùng địa hình. Thông báo trùng cho tác vụ đã hoàn tất không làm mô hình chạy lại.
+4. **Lưu kết quả.** Tiến trình ghi mặt nạ phân vùng, ảnh chồng lớp và bản đồ độ bất định vào bucket kết quả. Trước khi xóa thông điệp khỏi hàng đợi, tiến trình lưu vị trí các tệp, phiên bản mô hình và điểm bất định vào DynamoDB. Nếu điểm bằng hoặc vượt ngưỡng đã chọn trên tập xác thực, trạng thái là `REVIEW_REQUIRED`; nếu thấp hơn, trạng thái là `SUCCEEDED`.
+5. **Kiểm tra dự đoán.** Giao diện gọi `GET /jobs/{id}`. Lambda kiểm tra quyền sở hữu rồi trả về trạng thái và liên kết có chữ ký khi kết quả đã sẵn sàng. Người đánh giá có thể kiểm tra vùng có độ bất định cao và lưu bản hiệu chỉnh riêng, giữ nguyên dự đoán ban đầu và nhãn gốc của bộ dữ liệu.
 
-![Quy trình xử lý ảnh trên AWS: DynamoDB lưu trạng thái tác vụ, còn S3 lưu ảnh đầu vào và kết quả suy luận trên Fargate.](../../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
-
-[Xem sơ đồ ở kích thước đầy đủ](../../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
-
-**A. Đăng nhập và tải ảnh lên**
-
-1. **Tạo tác vụ.** Sau khi người dùng đăng nhập qua Cognito, trình duyệt gọi `POST /jobs`. API Gateway xác thực token truy cập. Lambda ghi chủ sở hữu, mã tác vụ, khóa ảnh đầu vào và trạng thái `PENDING_UPLOAD` vào DynamoDB, rồi trả về mã tác vụ cùng URL PUT có chữ ký và thời hạn ngắn.
-2. **Tải ảnh trực tiếp lên S3.** Trình duyệt ghi ảnh vào đúng khóa được cấp trong bucket đầu vào riêng tư đã bật tính năng quản lý phiên bản. Yêu cầu đã ký bắt buộc có tiêu đề `If-None-Match: *` để tránh ghi đè.
-
-**B. Xử lý ảnh**
-
-3. **Bắt đầu xử lý.** EventBridge chỉ nhận sự kiện S3 `Object Created` có tiền tố dành cho ảnh đầu vào, rồi chuyển tên bucket, khóa và mã phiên bản ảnh cho quy trình Standard của Step Functions. Việc ghi tệp vào bucket kết quả không kích hoạt tác vụ mới.
-4. **Ngăn xử lý trùng.** Sau khi đối chiếu khóa ảnh, quy trình chỉ ghi mã phiên bản và chuyển trạng thái trong DynamoDB từ `PENDING_UPLOAD` sang `PROCESSING` nếu tác vụ vẫn đang chờ tải lên. Các lượt xử lý trùng dừng tại đây.
-5. **Kiểm tra ảnh.** Lambda kiểm tra dung lượng, định dạng và kích thước theo pixel của đúng phiên bản ảnh đã ghi nhận. Nếu ảnh không hợp lệ, tác vụ chuyển sang `FAILED` mà không khởi chạy container.
-6. **Chạy mô hình.** Step Functions dùng `ecs:runTask.sync` để khởi chạy và chờ tác vụ ECS trên Fargate. Tác vụ lấy đúng phiên bản container mô hình từ ECR, đọc ảnh đã kiểm tra và ghi mặt nạ phân vùng địa hình cùng bản đồ độ bất định theo từng pixel vào bucket S3 riêng tư.
-7. **Xác định ảnh cần kiểm tra.** Sau khi tác vụ ECS kết thúc thành công, quy trình xác minh cả hai tệp rồi lưu khóa S3, phiên bản mô hình và điểm bất định vào DynamoDB. Nếu điểm bằng hoặc vượt ngưỡng đã chọn trên tập xác thực, trạng thái là `REVIEW_REQUIRED`. Nếu thấp hơn ngưỡng, trạng thái là `SUCCEEDED`.
-
-**C. Xem và kiểm tra kết quả**
-
-8. **Hiển thị kết quả.** Trình duyệt gọi định kỳ `GET /jobs/{id}`. API kiểm tra quyền sở hữu trước khi trả về trạng thái. Với cả hai trạng thái có kết quả ở bước 7, API trả thêm URL GET có chữ ký và thời hạn ngắn. Trình duyệt tải hai tệp từ S3 rồi chồng mặt nạ lên ảnh gốc.
-9. **Lưu đánh giá.** Với ảnh được gắn cờ, người có quyền đánh giá xác nhận hoặc hiệu chỉnh dự đoán qua API. DynamoDB lưu quyết định theo mã tác vụ và phiên bản mô hình, giữ nguyên mặt nạ dự đoán ban đầu và nhãn gốc của bộ dữ liệu.
-
-**Xử lý lỗi.** Nếu EventBridge không thể khởi chạy quy trình sau các lần thử lại, sự kiện sẽ vào hàng đợi SQS dành cho lỗi chuyển phát. Khi quy trình đã bắt đầu, Step Functions thử lại có giới hạn với lỗi tạm thời. Nếu không thể khắc phục, quy trình ghi trạng thái `FAILED` và không cấp liên kết tải kết quả chưa hoàn chỉnh.
+**Xử lý lỗi.** Thiết kế đề xuất dùng một hàng đợi SQS để phân phối tác vụ và một hàng đợi lỗi riêng cho các thông điệp đã hết lượt thử lại. Với ảnh không hợp lệ, tiến trình ghi trạng thái `FAILED` rồi xóa thông điệp. Với lỗi tạm thời, hệ thống cho phép thử lại khi hết thời gian ẩn thông điệp. Khi thông điệp vào hàng đợi lỗi, tiến trình khôi phục chuyển tác vụ chưa hoàn tất sang `FAILED` và gửi cảnh báo cho nhóm.
 
 #### Các dịch vụ AWS sử dụng
 
-| Dịch vụ AWS | Mục đích dự kiến |
+| Thành phần | Vai trò trong kiến trúc đề xuất |
 |---|---|
-| Amazon Cognito | Xác thực người dùng và cấp token. |
-| Amazon API Gateway và AWS Lambda | Phân quyền yêu cầu, kiểm tra quyền sở hữu job, API upload, trạng thái và review. |
-| Amazon S3 | Lưu input, dữ liệu trung gian và kết quả riêng tư với mã hóa, quyền truy cập giới hạn và lifecycle. |
-| Amazon EventBridge | Định tuyến sự kiện upload S3 đã lọc tới workflow. |
-| AWS Step Functions | Điều phối bất đồng bộ, retry lỗi tạm thời và ghi trạng thái cuối. |
-| Amazon ECS và AWS Fargate | Chạy inference task container theo nhu cầu trong private subnet của VPC, không có IP công khai. |
-| Amazon ECR | Lưu image inference theo phiên bản. |
-| Amazon DynamoDB | Lưu job ID, chủ sở hữu, trạng thái, metadata kết quả và quyết định review. |
-| Amazon SQS | Nhận lỗi EventBridge gửi sự kiện tới target thông qua dead-letter queue (DLQ). |
-| Amazon CloudWatch | Thu thập log, metric API, workflow và inference; cảnh báo lỗi và job thất bại. |
-| AWS IAM và Amazon VPC | Tách quyền dịch vụ và giới hạn truy cập mạng của worker. |
-| Amazon Bedrock (tùy chọn) | Diễn giải kết quả có căn cứ sau khi MVP được kiểm chứng và ngân sách được duyệt. |
+| Amazon API Gateway và AWS Lambda | Tiếp nhận yêu cầu, kiểm tra quyền truy cập và cấp liên kết S3 ngắn hạn. |
+| Amazon DynamoDB | Lưu chủ sở hữu, trạng thái tác vụ, phiên bản mô hình, vị trí kết quả và quyết định đánh giá. |
+| Amazon S3 | Lưu ảnh đầu vào và kết quả trong hai bucket riêng tư. |
+| Amazon SQS | Giữ thông báo tải ảnh trong hàng đợi cho đến khi có tiến trình sẵn sàng xử lý. |
+| Amazon ECS và Amazon VPC | Chạy container suy luận trong mạng con riêng, không cấp địa chỉ IP công khai. |
+| GitHub Actions và Amazon ECR | GitHub Actions tạo ảnh container từ mã nguồn đã duyệt và đẩy lên ECR. ECS tải đúng phiên bản này khi khởi chạy. |
+| Amazon CloudWatch | Thu thập nhật ký và cảnh báo khi tác vụ bị treo hoặc liên tục gặp lỗi. |
 
 #### Thiết kế thành phần theo AWS Well-Architected
 
-- **Bảo mật:** yêu cầu access token Cognito và kiểm tra quyền sở hữu job tại API; chặn truy cập S3 công khai, mã hóa object và metadata, dùng presigned URL ngắn hạn theo object, cấu hình CORS giới hạn và tách IAM Role tối thiểu cho API, workflow, ECS task và execution. Dùng GitHub Actions OIDC thay cho access key dài hạn.
-- **Độ tin cậy:** xác định trạng thái job (chờ upload, đang xử lý, thành công, cần review hoặc thất bại), claim job có điều kiện, retry giới hạn với backoff cho lỗi tạm thời và Catch ghi lỗi cuối. EventBridge DLQ xử lý lỗi gửi sự kiện; lỗi thực thi workflow phải có nhánh xử lý riêng.
-- **Mạng:** Fargate chạy trong private subnet và cấu hình đường truy cập cần thiết tới ECR, S3, CloudWatch Logs qua VPC endpoint hoặc NAT theo yêu cầu kết nối và chi phí. Worker không cần endpoint inbound công khai. Availability Zone và chi phí mạng sẽ được rà soát trước khi triển khai.
-- **Hiệu năng và chi phí:** lựa chọn Lambda container hay ECS Fargate theo bộ nhớ, kích thước model, thời gian chạy và chi phí đo thực tế. Truyền ảnh ngoài API, chỉ inference theo nhu cầu, giới hạn concurrency và áp dụng quy tắc lưu giữ.
-- **Vận hành:** sử dụng log có cấu trúc kèm job ID, CloudWatch metric và alarm, container theo phiên bản, triển khai có thể tái lập và smoke test. Ghi nhận tỷ lệ job thành công, độ trễ và tỷ lệ review, thiết lập cleanup và rollback.
+- **Quyền truy cập:** Lambda kiểm tra chủ sở hữu tác vụ trước khi cấp liên kết. Tiến trình suy luận được đọc ảnh đầu vào và ghi kết quả nhưng không được công khai hai bucket.
+- **Độ tin cậy:** dùng mã tác vụ và phiên bản ảnh để nhận diện mỗi lần tải lên. Tiến trình cập nhật DynamoDB có điều kiện để giành quyền xử lý tác vụ trong thời gian giới hạn. Nếu tiến trình dừng trước khi lưu kết quả, tiến trình khác có thể tiếp quản khi quyền xử lý hết hạn.
+- **Kết nối mạng:** đặt tiến trình suy luận trong mạng con riêng. Dùng VPC endpoint hoặc NAT gateway để kết nối đến các dịch vụ lưu trữ, hàng đợi, kho ảnh container và hệ thống ghi nhật ký.
+- **Tài nguyên và chi phí:** Amazon ECS quản lý tiến trình suy luận. Lần đo hiệu năng đầu tiên dự kiến dùng AWS Fargate theo [thiết kế của dự án](https://github.com/LUONGDUCTHINH/marstriage-ai#system-architecture). Amazon EC2 là phương án khác để chạy tác vụ ECS, không phải một bước suy luận thứ hai.
+- **Vận hành:** dùng mã tác vụ để tra cứu phiên bản container và nhật ký. Theo dõi thời gian chờ trong hàng đợi, thời gian xử lý, tỷ lệ lỗi và tỷ lệ ảnh cần người kiểm tra.
 
-**Tài liệu kiến trúc:** [AWS Serverless Applications Lens](https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/general-design-principles.html) · [API Gateway JWT authorizers](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html) · [Tích hợp Step Functions với ECS/Fargate](https://docs.aws.amazon.com/step-functions/latest/dg/connect-ecs.html) · [ECS VPC endpoints](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/vpc-endpoints.html). Biểu tượng: [AWS Labs AWS Icons for PlantUML](https://github.com/awslabs/aws-icons-for-plantuml).
+**Tài liệu kiến trúc:** [Thông báo sự kiện S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html) · [Hàng đợi lỗi SQS](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) · [Các lựa chọn hạ tầng cho ECS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-configuration.html).
 
 ### 4. Triển khai kỹ thuật
 
@@ -106,9 +85,9 @@ Trình duyệt gửi yêu cầu xử lý qua API Gateway và Lambda, sau đó d�
 1. Kiểm tra bộ dữ liệu NASA AI4MARS, giấy phép và chọn subset có nhãn.
 2. Chuẩn bị cặp ảnh/mask, tách riêng train, validation và test set.
 3. Huấn luyện mô hình phân vùng baseline, đánh giá và xác lập ngưỡng review trên validation set.
-4. Xây dựng pipeline AWS từ upload, tiền xử lý, inference đến lưu kết quả.
+4. Kết nối API quản lý tác vụ với DynamoDB, cấu hình S3 gửi thông báo tải ảnh đến SQS và chạy thử tiến trình ECS với một ảnh mẫu.
 5. Xây dựng dashboard, thiết lập CI, đóng gói container và hướng dẫn triển khai.
-6. Kiểm thử toàn bộ pipeline, đo hiệu năng, viết hướng dẫn workshop và quy trình cleanup.
+6. Kiểm thử với ảnh hợp lệ, tệp không hợp lệ, thông báo trùng và tiến trình bị gián đoạn. Ghi lại thời gian xử lý, chụp giao diện và nhật ký CloudWatch rồi viết hướng dẫn dọn dẹp tài nguyên.
 
 #### Yêu cầu kỹ thuật
 
@@ -128,7 +107,7 @@ Các mốc dự kiến trong bản đề xuất ban đầu:
 |---|---|
 | 06–12/11 | Kiểm tra dataset, thống nhất đề xuất, kiến trúc và phạm vi AWS. |
 | 13–22/11 | Segmentation baseline, đánh giá và uncertainty scoring. |
-| 23/11–02/12 | AWS ingestion, inference, giám sát và ECR. |
+| 23/11–02/12 | Tải ảnh lên S3, gửi thông báo qua SQS, chạy mô hình trên ECS, lưu ảnh container trong ECR và giám sát bằng CloudWatch. |
 | 03–09/12 | Dashboard, CI/CD, smoke test, benchmark và rà soát chi phí. |
 | 10–15/12 | Demo, ảnh minh chứng, hướng dẫn workshop, cleanup và báo cáo. |
 
@@ -142,10 +121,9 @@ Bản đề xuất ban đầu chưa cung cấp Region chính thức, lưu lượ
 |---|---|
 | S3 | Dung lượng ảnh, kết quả, request và truyền dữ liệu. |
 | API Gateway và Lambda | Lượng API, bộ nhớ và thời gian chạy function. |
-| EventBridge, Step Functions và SQS DLQ | Số sự kiện, chuyển trạng thái và request hàng đợi. |
-| Cognito | Số người dùng hoạt động và các tính năng xác thực. |
+| SQS | Số yêu cầu gửi, nhận, thử lại và xóa thông điệp, kể cả lần đọc khi hàng đợi trống và yêu cầu đến hàng đợi lỗi. |
 | VPC | Chi phí VPC endpoint hoặc NAT và truyền dữ liệu nếu cần. |
-| Lambda container hoặc ECS Fargate | Workload inference, bộ nhớ, CPU và thời gian xử lý mỗi ảnh. |
+| Tiến trình ECS | Tính chi phí vCPU và bộ nhớ Fargate trong toàn bộ thời gian chạy, kể cả lúc chờ. Nếu dùng EC2 thay thế, tính số giờ chạy máy và dung lượng lưu trữ. |
 | DynamoDB | Bản ghi job/review, request đọc ghi và lưu trữ. |
 | ECR và CloudWatch | Lưu container image, log, metric và thời gian lưu giữ. |
 | Bedrock (tùy chọn) | Request hoặc token của model nếu kích hoạt. |
@@ -162,12 +140,12 @@ Bản đề xuất ban đầu chưa cung cấp Region chính thức, lưu lượ
 | Chất lượng dữ liệu hạn chế hoặc nhãn không hợp lệ | Kiểm tra dataset, tách tập dữ liệu rõ ràng và bỏ qua pixel không có nhãn. |
 | Dự đoán quá tự tin | Hiệu chỉnh ngưỡng review và đánh giá lỗi trên tập test độc lập. |
 | Khối lượng human review quá lớn | Đo tỷ lệ chuyển review và sự đánh đổi giữa chất lượng và độ bao phủ. |
-| Lỗi inference hoặc hạ tầng | Benchmark runtime, giám sát lỗi, retry có kiểm soát và lưu trạng thái job. |
+| Thông báo trùng hoặc gián đoạn suy luận | Kiểm tra mã tác vụ và phiên bản ảnh, thử lại khi gặp lỗi tạm thời và cảnh báo khi có thông điệp trong hàng đợi lỗi. |
 | Truy cập dữ liệu trái phép | IAM least privilege, S3 riêng tư và tránh credential dài hạn. |
 | Vượt ngân sách | Chốt ngân sách, theo dõi mức sử dụng và cleanup tài nguyên không dùng. |
 | Thiếu thời gian hoặc mở rộng phạm vi | Ưu tiên MVP; hoãn Bedrock, đánh giá nâng cao và chức năng review mở rộng. |
 
-**Kế hoạch dự phòng:** nếu inference trên cloud không phù hợp với ngân sách hoặc tiến độ, thử runtime thay thế, giữ baseline local và thu hẹp demo thay vì tuyên bố có kết quả cloud chưa được xác minh.
+**Kế hoạch dự phòng:** nếu việc kiểm thử trên AWS vẫn tạm dừng, nhóm sẽ trình diễn mô hình trên CPU tại máy cá nhân và báo cáo riêng các số đo. Chỉ xác nhận chạy thành công trên AWS sau khi kiểm chứng hàng đợi, kết nối mạng riêng và việc tải kết quả.
 
 ### 8. Kết quả kỳ vọng
 
@@ -175,7 +153,7 @@ Bản đề xuất ban đầu chưa cung cấp Region chính thức, lưu lượ
 
 - Mô hình phân vùng baseline có thể tái lập và đánh giá trên test set độc lập.
 - Cơ chế đề xuất tự động chấp nhận hoặc human review dựa trên độ bất định.
-- Demo AWS hoàn chỉnh từ upload ảnh đến hiển thị kết quả với metadata job và bằng chứng giám sát.
+- Bản trình diễn AWS cho phép theo dõi một mã tác vụ từ lúc tải ảnh lên đến khi xem kết quả trên giao diện, kèm tệp đầu ra, trạng thái DynamoDB và nhật ký CloudWatch.
 - Tài liệu triển khai, kiểm chứng và cleanup cùng CI và container theo phiên bản.
 
 #### Giá trị dài hạn
