@@ -14,150 +14,142 @@ pre: " <b> 2. </b> "
 
 ### 1. Executive Summary
 
-MarsTriage AI is a proposed group project combining computer vision, AWS infrastructure and trustworthy AI. It aims to analyze Mars rover images using semantic segmentation, quantify prediction uncertainty and flag difficult cases for human review. A dashboard will display terrain predictions, uncertainty maps, review recommendations and processing evidence.
+A reviewer with time for only 20 of every 100 rover images needs to know **which images to inspect first**. MarsTriage AI proposes a dashboard that classifies terrain, highlights uncertain areas and puts likely errors near the front of the review queue. Reviewers can compare the prediction with the original image and save a correction without overwriting the model’s output.
 
-The initial study will use approximately 1,000–2,000 images from NASA’s AI4MARS dataset. The team can already run inference and review predictions locally. The S3, SQS and ECS workflow below is the proposed AWS design. An end-to-end cloud test is still pending.
+The team has demonstrated CPU inference and review locally. On 690 development images, the review rule selected 145 and captured 44.53% of the high-error images. The next step is to measure what reviewers actually correct and what each completed job costs. **The E1 cloud runtime remains on hold.** The AWS design below is a proposal, not a record of an accepted deployment.
 
 ### 2. Problem Statement
 
 #### What's the Problem?
 
-Terrain segmentation models can identify soil, bedrock, sand and large rocks, but challenging images, occlusions and changes in visual conditions may lead to unstable predictions. A system that shows only the final segmentation can hide uncertainty and encourage overconfidence.
+A segmentation mask assigns a class to every pixel. In a rover image, a patch of bedrock can look like a large rock. A cleanly drawn boundary gives the reviewer little indication of where the model was unsure, and even a confident prediction can be wrong. Reviewing every image takes time, but accepting every unflagged image leaves errors unnoticed.
 
 #### The Solution
 
-MarsTriage AI will generate a segmentation mask, an uncertainty map and an explainable recommendation to accept the prediction or request human review. Review records will remain separate from the dataset's original ground-truth labels.
+The model predicts four classes from NASA’s AI4MARS dataset: soil, bedrock, sand and big rock. The dashboard shows the mask beside an overlay and an uncertainty map. A reviewer can inspect a flagged region, change its label and export the correction. Each correction keeps a reference to the source image, original prediction and model version.
 
-The main research question is: **Can uncertainty-aware review reduce errors among automatically accepted predictions without sending too many images for human review?**
+**Research question:** at the same review workload, how many more errors do reviewers correct when they use uncertainty scores instead of selecting images at random?
 
 #### Benefits and Return on Investment
 
-The proposed workflow can help reviewers prioritize difficult images, improve traceability and measure the trade-off between prediction quality and review workload. It also provides practical experience with AWS-based computer vision and reproducible engineering. Financial ROI is not quantified in the initial proposal; it will depend on observed processing costs and review effort.
+The team will compare two equal-sized review queues on held-out images. Reviewers will record time spent and errors before and after correction. The project will report corrected pixels per reviewer-hour and AWS cost per completed job. A financial return would require measured time savings, a labor rate and an operating bill. The current evidence supports a review-prioritization experiment, not a claim of savings.
 
 ### 3. Solution Architecture
 
-A reviewer can submit a Mars rover image, close the page and return later to see the prediction. The browser uses the API to create and track the job, but it sends the image directly to Amazon S3. An Amazon ECS worker in a private subnet runs the model independently of the browser session.
+The browser uses a small API request to create a job. It transfers the image directly to S3, so a slow inference task does not keep an HTTP request open. A reviewer can leave the dashboard after uploading the image and retrieve the result later using the same job ID.
 
 **Proposed AWS architecture**
 
-![AWS solution for MarsTriage AI. API Gateway and Lambda manage jobs in DynamoDB. An S3 upload enters SQS, and an ECS worker in a private subnet writes results to S3.](../images/2-Proposal/mars-triage-aws-architecture.webp)
+![AWS architecture: API Gateway and Lambda track jobs in DynamoDB. An ECS worker consumes SQS messages and stores results in S3.](../images/2-Proposal/mars-triage-aws-architecture.webp)
 
 [Open the full-size architecture diagram](../images/2-Proposal/mars-triage-aws-architecture.webp)
 
-*Top: job requests and status. Middle: image upload, queue and inference. Bottom: container delivery and monitoring.*
+The upper path handles requests and status. The middle path moves images through storage, queueing and inference. The lower path shows how the team publishes the worker image and monitors it.
 
 #### End-to-End Workflow
 
-1. **Create a job.** The dashboard calls `POST /jobs` through Amazon API Gateway. AWS Lambda checks the caller’s access, creates a `PENDING_UPLOAD` record in Amazon DynamoDB and returns a job ID and a short-lived upload URL.
-2. **Upload the image.** The browser uploads the image directly to the assigned key in the input S3 bucket. An object creation notification sends the bucket, key and object version to Amazon SQS. Only input uploads can start processing.
-3. **Run inference.** A worker running on Amazon Elastic Container Service (ECS) polls SQS, checks that the upload matches the job and conditionally sets its status to `PROCESSING`. It reads the image from S3, validates it and runs the terrain segmentation model. A duplicate notification for a completed job does not trigger another prediction.
-4. **Save the result.** The worker writes the mask, overlay and uncertainty map to the results bucket. It records the file locations, model version and uncertainty score in DynamoDB, then deletes the SQS message. If the score meets or exceeds the threshold chosen on the validation set, the job moves to `REVIEW_REQUIRED`. Otherwise, it moves to `SUCCEEDED`.
-5. **Review the prediction.** The dashboard calls `GET /jobs/{id}`. Lambda verifies ownership and returns the status and signed result links when the files are ready. A reviewer can inspect uncertain regions and save a correction separately from the original prediction and dataset labels.
+![The browser creates a job and uploads an image to S3. The ECS worker reads the image, updates DynamoDB and writes the results for download.](../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
 
-**Failure handling.** The proposed design uses one SQS work queue and a separate dead-letter queue for repeated failures. The worker marks invalid files as `FAILED` and removes their messages. Temporary errors allow another attempt after the visibility timeout. If the message reaches the dead-letter queue, a recovery process marks the unfinished job as `FAILED` and alerts the team.
+[Open the full-size workflow diagram](../images/2-Proposal/mars-triage-end-to-end-workflow.webp)
+
+*Diagram key: the “Work queue” box is Amazon SQS, despite its S3 label. The input and results buckets use Amazon S3.*
+
+1. **Create a job.** The user signs in through Amazon Cognito. API Gateway passes the request to Lambda, which records the owner and job ID in DynamoDB and returns a short-lived upload URL.
+2. **Upload the image.** The browser sends the file directly to the assigned S3 input key. In this design, an S3 object-created event places a notice in SQS. The queue holds a reference to the image, not its contents.
+3. **Process the image.** An ECS worker on AWS Fargate receives the notice, checks the job and input version, claims the job and reads the image from S3. It runs the model and calculates the review score.
+4. **Save the outputs.** The worker writes the mask, overlay and uncertainty map to the results bucket. It records the file locations, model version, score and status in DynamoDB before acknowledging the message.
+5. **Retrieve and review.** The dashboard asks the API for status. After checking ownership, Lambda issues temporary download links. The reviewer inspects the files and saves any correction separately.
+
+**Which component starts inference?** The supplied workflow shows an S3 notification. The [repository design](https://github.com/LUONGDUCTHINH/marstriage-ai/blob/138f6c4eb5f924b21b18bf706b643e0023e37bc3/README.md#system-architecture) uses a dispatcher that reads job state and sends a message to SQS. Before enabling the worker, the deployment team must select and test one producer for each upload. Enabling both without coordination could schedule a job twice.
+
+The diagram separates input and results into two buckets. The supplied S3 screenshots show `inputs/` and `predictions/` in one bucket. If the deployment uses that layout, filter any upload notifications to `inputs/` so saving a prediction cannot start another job.
 
 #### AWS Services Used
 
-| Component | Role in the proposed solution |
+| Component | Responsibility |
 |---|---|
-| Amazon API Gateway and AWS Lambda | Handle job requests, check access and issue short-lived S3 links. |
-| Amazon DynamoDB | Track the owner, job status, model version, result locations and review decisions. |
-| Amazon S3 | Keep uploaded images and generated results in separate private buckets. |
-| Amazon SQS | Buffer upload notifications so a burst of images can wait for available workers. |
-| Amazon ECS and Amazon VPC | Run the inference container in a private subnet without a public IP address. |
-| GitHub Actions and Amazon ECR | Build a container image from a reviewed commit and store it in ECR so ECS can pull the approved version. |
-| Amazon CloudWatch | Collect worker logs and alert the team when jobs stall or fail repeatedly. |
+| Cognito, API Gateway and Lambda | Authenticate reviewers, check job ownership and issue signed links. |
+| DynamoDB | Store status, input version, result locations and review history by job ID. |
+| Amazon S3 | Store private inputs and results separately. Keep corrections distinct from predictions. |
+| Amazon SQS | Hold job notices until a worker is available and isolate repeated failures in a dead-letter queue. |
+| Amazon ECS, Fargate and VPC | Run the inference container in a private subnet with outbound access to the required services. |
+| GitHub Actions and Amazon ECR | Test the code, build the container and identify the approved image by digest. |
+| CloudWatch | Correlate logs by job ID and track queue age, errors and processing time. |
 
 #### Component Design and AWS Well-Architected Considerations
 
-- **Access:** Lambda checks job ownership before issuing a link. The worker can read input images and write results but cannot make either bucket public.
-- **Reliability:** use the job ID and object version to identify each upload. A worker claims the job with a conditional DynamoDB update. If it stops before saving results, another worker can take over once the claim expires.
-- **Networking:** keep the worker in the private subnet. Provide outbound access to storage, queues, the container registry and logging through VPC endpoints or a NAT gateway.
-- **Compute and cost:** Amazon ECS manages the worker. For the first benchmark, use AWS Fargate as in the [project design](https://github.com/LUONGDUCTHINH/marstriage-ai#system-architecture). Amazon EC2 is an alternative for hosting ECS tasks, not a second inference stage.
-- **Operations:** link each job ID to its container version and logs. Track queue age, processing time, failure rate and the share of images sent for review.
-
-**Architecture references:** [S3 event notifications](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html) · [SQS dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) · [ECS compute options](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-configuration.html).
+- **Access:** block public access to both buckets. Limit the worker role to the required objects, queue and job records. Verify that a second user cannot retrieve another user’s results.
+- **Recovery:** claim a job with a conditional DynamoDB update. If a worker stops, allow a replacement to take over after the claim expires. A repeated notice must not overwrite a completed result.
+- **Operations:** record the image digest and model version with each run. Alert on stalled jobs and investigate failed messages before retrying them. Keep the previous worker version available for rollback.
 
 ### 4. Technical Implementation
 
 #### Implementation Phases
 
-1. Audit the NASA AI4MARS dataset, check licensing and select a labeled subset.
-2. Prepare image/mask pairs and separate training, validation and held-out test data.
-3. Train a segmentation baseline, evaluate it and calibrate review thresholds on the validation set.
-4. Connect the job API to DynamoDB, configure S3 upload notifications for SQS and run the ECS worker against a test image.
-5. Build the dashboard and establish CI checks, container packaging and deployment instructions.
-6. Test a valid image, an invalid file, a duplicate notification and a worker interruption. Record timings, capture the dashboard and CloudWatch logs, and document cleanup.
+1. **Prepare the data.** Split images by rover site and drive. Check for duplicate images across splits and ignore unlabeled pixels when scoring predictions.
+2. **Select the model.** Compare candidates on validation data. Report mean intersection over union (mIoU), which averages the overlap between predicted and reference regions across classes. Report the big-rock score separately.
+3. **Set the review rule.** Average the highest 10% of normalized, uncalibrated pixel entropy values in each model output, including padded areas. Flag a score of at least `0.5229944672944172`. Keep this rule separate from temperature-scaled confidence and freeze it before evaluation.
+4. **Verify locally.** Run the CPU model and compare the mask, overlay and uncertainty files with the saved reference. Save a correction and confirm that the original prediction remains unchanged.
+5. **Verify on AWS after approval.** Follow one image from upload to download. Match the job ID across the dashboard, DynamoDB, S3 and CloudWatch. Repeat with an invalid file, a duplicate notice and an interrupted worker.
 
 #### Technical Requirements
 
-- **Data:** approximately 1,000–2,000 initial images; prioritize one rover and well-labeled samples. Ignore unlabeled pixels appropriately during evaluation.
-- **Model:** semantic segmentation baseline, pixel-level uncertainty and a review gate. AI4MARS does not provide a ready-made human-review label.
-- **Evaluation:** per-class IoU, mIoU, precision/recall and confusion matrix; rejection rate, calibration and residual errors among accepted predictions. Keep the test set independent of threshold selection.
-- **Cloud & security:** private S3, presigned upload, IAM least privilege, no hard-coded credentials and monitored job execution.
-- **DevOps:** GitHub Actions for lint, pytest and Docker build; version container images by commit SHA in ECR. The planned CD process uses approval, smoke tests and rollback; Terraform or AWS CDK and OIDC-based IAM access are proposed.
-- **MVP scope:** dataset audit, segmentation, uncertainty scoring, AWS inference, dashboard, CloudWatch, CI, ECR image and demo. Full human-review queue, risk–coverage analysis, extended calibration, automated CD and Bedrock are stretch goals.
-- **Out of scope:** real rover navigation, real-time video, continuous retraining, production SLA and immediate support for all rovers.
+The candidate is **SegFormer-B0 E1** with a 256 × 256 input. For the cloud trial, package the model and dependencies in a versioned ARM64 container. Use Terraform to review infrastructure changes in Sydney (`ap-southeast-2`). Keep private model files and secrets out of Git. Confirm network access from the worker to the queue, storage, registry and logs before accepting a run.
+
+**Evidence boundary:** the supplied dashboard shows a saved Sydney result. The AWS captures show configuration, including a Lambda concurrency setting of zero. Neither demonstrates a fresh E1 run. The [deployment readiness notes](https://github.com/LUONGDUCTHINH/marstriage-ai/blob/138f6c4eb5f924b21b18bf706b643e0023e37bc3/README.md#deployment-readiness) identify outstanding checks for encryption permissions, delayed writes and recovery.
 
 ### 5. Timeline & Milestones
 
-The original proposal planned the following milestones:
+The original schedule assigns an evidence requirement to each milestone. These dates describe the plan, not verified completion.
 
-| Planned period (2026) | Deliverable |
-|---|---|
-| 6–12 November | Dataset audit, proposal, architecture and AWS scope. |
-| 13–22 November | Segmentation baseline, evaluation and uncertainty scoring. |
-| 23 November–2 December | S3 uploads, SQS notifications, ECS inference, ECR and CloudWatch monitoring. |
-| 3–9 December | Dashboard, CI/CD, smoke tests, benchmarks and cost review. |
-| 10–15 December | Demo, screenshots, workshop guide, cleanup and report. |
+| Planned dates, 2026 | Milestone | Evidence |
+|---|---|---|
+| 6–12 Nov | Data and design | Dataset split, scope and architecture |
+| 13–22 Nov | Model and review policy | Validation comparison and frozen threshold |
+| 23 Nov–2 Dec | AWS integration | Job trace from upload to stored outputs |
+| 3–9 Dec | Dashboard and testing | Review export, retry tests and timing records |
+| 10–15 Dec | Demo and handover | Reproducible demo, cost review and cleanup record |
 
-These are planned dates from the initial proposal, not verified completion dates.
+The ML team owns the model and evaluation. The AWS deployer owns the runtime configuration and cloud evidence. The frontend team verifies the browser workflow. The project lead reviews the results before authorizing a cloud trial.
 
 ### 6. Budget Estimation
 
-The original proposal did not supply a confirmed region, traffic estimate or AWS Pricing Calculator total. The team will establish a maximum budget and calculate costs for the selected configuration before deployment.
+The project’s [cost simulation](https://github.com/LUONGDUCTHINH/marstriage-ai/blob/138f6c4eb5f924b21b18bf706b643e0023e37bc3/README.md#local-performance-and-cost) assumes **1,000 jobs a day for 30 days**, 30 days of retention and one Fargate task per job with 2 vCPUs and 4 GiB of memory. It models Sydney using illustrative rates. The table shows how much the estimate changes when a task takes longer to start, run and stop.
 
-| Cost category | Planned estimation basis |
-|---|---|
-| S3 | Image and result storage, requests and data transfer. |
-| API Gateway and Lambda | API volume, function memory and execution duration. |
-| SQS | Messages sent, received, retried and deleted, including empty polls and dead-letter queue requests. |
-| VPC | VPC endpoints or NAT and data processing, if required. |
-| ECS worker | Estimate Fargate vCPU and memory over the full task lifetime, including idle time. If using EC2 instead, count instance hours and storage. |
-| DynamoDB | Job and review records, read/write requests and storage. |
-| ECR and CloudWatch | Image storage, logs, metrics and retention. |
-| Bedrock (optional) | Model requests or tokens only if enabled. |
-| **Estimated monthly total** | **Pending AWS Pricing Calculator estimate.** |
+| Task lifetime | Task-hours per month | Modeled monthly subtotal (USD) |
+|---|---:|---:|
+| 60 seconds | 500 | $54.10 |
+| 120 seconds | 1,000 | $103.10 |
+| 300 seconds | 2,500 | $250.10 |
 
-Use on-demand inference, limited dataset uploads, retention policies and budget monitoring to control costs. Actual costs will be recorded during testing; an estimate is not a billing result.
+At 120 seconds, 30,000 jobs consume 1,000 task-hours. The subtotal includes compute and selected storage, request, queue, API, database, function and log ingestion charges. It excludes network infrastructure, data transfer, registry storage, authentication, idle polling and long-term logs, among other costs. These are estimates, not a bill or a verified regional quote.
 
-[AWS Pricing Calculator](https://calculator.aws/)
+Before a cloud trial, confirm regional rates in the [AWS Pricing Calculator](https://calculator.aws/), verify budget alert recipients and limit the number of test jobs. Use actual task lifetimes and billing data to calculate cost per successful job, including retries.
 
 ### 7. Risk Assessment
 
-| Risk | Mitigation |
+| Risk | How the team will detect and address it |
 |---|---|
-| Limited data quality or invalid labels | Audit the dataset, retain clean splits and ignore unlabeled pixels. |
-| Overconfident predictions | Calibrate the review threshold and compare accepted errors against held-out data. |
-| Excess human-review workload | Measure rejection rate and the quality–coverage trade-off. |
-| Duplicate notifications or interrupted inference | Check the job ID and object version, retry temporary failures and alert on messages in the dead-letter queue. |
-| Unauthorized data access | Restrict IAM permissions, keep S3 private and avoid long-lived credentials. |
-| Cost overruns | Confirm the budget, monitor service usage and clean up unused resources. |
-| Time and scope creep | Prioritize the MVP; defer optional Bedrock, advanced evaluation and expanded review features. |
+| Confident errors escape review | Audit a random sample of unflagged images and report errors by terrain class. |
+| Duplicate or missing outputs | Replay a notice and interrupt a test worker. Check for one complete result set per input version. |
+| Results exposed to the wrong user | Test access from a second account. Reject unauthorized requests before issuing links. |
+| Cloud results differ from the local baseline | Compare the same input, model digest and output files. Investigate differences before accepting the run. |
+| Costs continue after testing | Check running tasks, retained versions, logs and network resources against the resource inventory. Verify charges after cleanup. |
 
-**Contingency:** if AWS testing remains on hold, demonstrate the local CPU workflow and report its measurements separately. Verify the queue, private networking and result retrieval in AWS before reporting a successful cloud run.
+If runtime approval remains on hold, the team can demonstrate the local workflow and label saved cloud results separately. A local demonstration does not satisfy the cloud acceptance test.
 
 ### 8. Expected Outcomes
 
 #### Technical Improvements
 
-- A reproducible segmentation baseline evaluated on an independent test set.
-- An uncertainty-aware recommendation for automatic acceptance or human review.
-- An AWS demonstration that traces one job ID from upload to the dashboard, with the result files, DynamoDB status and CloudWatch logs as evidence.
-- A documented deployment, validation and cleanup procedure with CI and versioned containers.
+**Model baseline.** E1 scored 83.11% validation mIoU, just above E0 at 83.04%. On the primary test split (`test_min3`), E1 achieved 76.97%, compared with 83.35% for DeepLabV3+. E1’s big-rock IoU was 22.88%. The proposal retains E1 for the review experiment because it won the validation comparison, while reporting the stronger test baseline.
+
+**Review workload.** The development experiment flagged 145 of 690 images (21.01%). The queue captured 44.53% of images with at least 5% incorrect labeled pixels and 80.92% of pixels wrongly classified as big rock. More than half of the high-error images remained outside the queue. These measurements show which errors reviewers would see, not how many they corrected.
+
+**Cloud acceptance.** A successful demonstration must connect one authorized upload to a matching job record, worker logs, downloadable results and a separately saved correction. The team must also document the failure tests, elapsed time, costs and remaining resources.
 
 #### Long-term Value
 
-The project will establish a foundation for investigating model reliability, comparing review strategies and expanding to additional rover imagery. It will also produce reusable cloud engineering and workshop materials. The proposed system is a research demonstration, not a rover-navigation or safety-certified system.
+The original mask, correction and reference labels allow the team to measure whether a review policy improves the result at a fixed time budget. Future experiments can compare thresholds or replace the model without losing the review history. This prototype supports research on rover imagery, not autonomous navigation.
 
-**Dataset source:** [NASA AI4MARS](https://data.nasa.gov/dataset/ai4mars-a-dataset-for-terrain-aware-autonomous-driving-on-mars). The original proposal notes approximately 35,000 images and 326,000 crowd-sourced labels; verify the chosen release and license before use.
+**Sources:** [Project and evaluation results](https://github.com/LUONGDUCTHINH/marstriage-ai/blob/138f6c4eb5f924b21b18bf706b643e0023e37bc3/README.md#research-results) · [S3 event destinations](https://docs.aws.amazon.com/AmazonS3/latest/userguide/notification-how-to-event-types-and-destinations.html) · [Model card](https://github.com/LUONGDUCTHINH/marstriage-ai/blob/138f6c4eb5f924b21b18bf706b643e0023e37bc3/services/research_v1/inference/bundle/MODEL_CARD.md) · [NASA AI4MARS](https://data.nasa.gov/dataset/ai4mars-a-dataset-for-terrain-aware-autonomous-driving-on-mars).
