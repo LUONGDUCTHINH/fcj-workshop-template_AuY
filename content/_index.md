@@ -1,39 +1,30 @@
 ---
 title: "Internship Report"
-date: 2024-01-01
+date: 2026-12-30
 weight: 1
 chapter: false
 ---
 
 # Internship Report
 
-### Student Information:
-&emsp; **Full Name:** Nguyen Van A
+**Student** · Lương Đức Thịnh
 
-&emsp; **Phone Number:** 0989888999 
+**Program** · First Cloud AI Journey (FCAJ)
 
-&emsp; **Email:** Anguyenvan@gmail.com
+**Internship period** · 14 October – 31 December 2026
 
-&emsp; **University:** Ho Chi Minh City University of Technology and Education
+## MarsTriage AI
 
-&emsp; **Major:** Information Technology
+The project uses AI to identify terrain types in images of Mars. In the workshop, you can compare the original image with the segmentation mask, inspect areas where the model is uncertain and save corrections separately.
 
-&emsp; **Class:** AWS082025
+[Explore the AWS workshop](5-workshop/)
 
-&emsp; **Internship Company:** Amazon Web Services Viet Nam Company Limited
+### Report contents
 
-&emsp; **Internship Position:** Workforce Bootcamp - First Cloud AI Journey
-
-&emsp; **Internship Duration:** From 12/08/2025 to 12/11/2025
-
-![Your profile picture](/images/avatar.png)
-
-### Report Content
-
-1.  [Worklog](1-Worklog/)
-2.  [Proposal](2-Proposal/)
-3.  [BlogsPosted](3-BlogsPosted/)
-4.  [Events Participated](4-EventParticipated/)
-5.  [Workshop](5-Workshop/)
-6.  [Self-evaluation](6-Self-evaluation/)
-7.  [Sharing and Feedback](7-Feedback/)
+1. [Worklog](1-worklog/)
+2. [Proposal](2-proposal/)
+3. [Blog posts](3-blogsposted/)
+4. [Events attended](4-eventparticipated/)
+5. [Workshop](5-workshop/)
+6. [Self-assessment](6-self-evaluation/)
+7. [Sharing and feedback](7-feedback/)

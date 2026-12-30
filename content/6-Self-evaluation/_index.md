@@ -1,6 +1,7 @@
 ---
 title: "Self-Assessment"
 date: 2026-12-31
+publishDate: 2026-12-30
 weight: 6
 chapter: false
 pre: " <b> 6. </b> "

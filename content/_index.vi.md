@@ -1,40 +1,30 @@
 ---
 title: "Báo cáo thực tập"
-date: 2024-01-01
+date: 2026-12-30
 weight: 1
 chapter: false
 ---
 
 # Báo cáo thực tập
-### Thông tin sinh viên:
-&emsp; **Họ và tên:** Nguyễn Văn A
 
-&emsp; **Số điện thoại:** 0989888999
+**Sinh viên** · Lương Đức Thịnh
 
-&emsp; **Email:** Anguyenvan@gmail.com
+**Chương trình** · First Cloud AI Journey (FCAJ)
 
-&emsp; **Trường:** Đại học Sư phạm Kỹ thuật TP.HCM
+**Thời gian thực tập** · 14/10/2026 – 31/12/2026
 
-&emsp; **Ngành:** Công nghệ thông tin
+## MarsTriage AI
 
-&emsp; **Lớp:** AWS082025
+Dự án sử dụng AI để phân vùng địa hình trên ảnh sao Hỏa. Trong phần thực hành, bạn có thể so sánh ảnh gốc với kết quả phân vùng, tìm những vùng mô hình chưa chắc chắn và lưu bản hiệu chỉnh riêng.
 
-&emsp; **Công ty thực tập:** Công ty TNHH Amazon Web Services Viet Nam
-
-&emsp; **Vị trí thực tập:** Workforce Bootcamp - First Cloud AI Journey
-
-&emsp; **Thời gian thực tập:** Từ ngày 12/08/2025 đến ngày 12/11/2025
-
-![Ảnh đại diện của bạn](/images/avatar.png)
-
-
+[Khám phá Workshop trên AWS](5-workshop/)
 
 ### Nội dung báo cáo
 
-1.  [Worklog](1-Worklog/)
-2.  [Proposal](2-Proposal/)
-3.  [Các bài blogs đã đăng](3-BlogsPosted/)
-4.  [Các events đã tham gia](4-EventParticipated/)
-5.  [Workshop](5-Workshop/)
-6.  [Tự đánh giá](6-Self-evaluation/)
-7.  [Chia sẻ, đóng góp ý kiến](7-Feedback/)
+1. [Nhật ký công việc](1-worklog/)
+2. [Bản đề xuất](2-proposal/)
+3. [Bài viết đã đăng](3-blogsposted/)
+4. [Sự kiện đã tham gia](4-eventparticipated/)
+5. [Workshop](5-workshop/)
+6. [Tự đánh giá](6-self-evaluation/)
+7. [Chia sẻ và phản hồi](7-feedback/)
