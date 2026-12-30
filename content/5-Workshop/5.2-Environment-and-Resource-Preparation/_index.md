@@ -5,42 +5,39 @@ chapter: false
 pre: " <b> 5.2. </b> "
 ---
 
-#### Tools and versions
+### 1. Prepare the workstation
 
-![Amazon ECR lists tagged versions of the SegFormer container image.](../../images/5-Workshop/container-images.png)
+1. Open Terminal at the project root. Commit `27c7a0f` marks E1.72. E1.73 also requires `services/research_v1/ondemand/` and `frontend/e1-offline/cloud/demand.js`.
+2. On the prepared Mac, check the Python environment and private model directory. A fresh clone omits model weights.
+3. These commands are for Local. The last starts the legacy launcher and requires port 5173 to be free. If On-demand is already running, use its existing tab.
 
-*Amazon ECR lists tagged versions of the SegFormer container image.*
+```sh
+git rev-parse --short HEAD
+.venv/bin/python --version
+ls -d artifacts/docker-build-e1-rc5/bundle
+.venv/bin/python -I -B frontend/e1-offline/dual/app.py --open
+```
 
-<!-- Record the exact build, prerequisites, installation and safe configuration values. -->
+Keep Terminal open. Select **Local** at [localhost:5173](http://localhost:5173/). Without the model, open the supplied offline HTML demo and use the built-in synthetic example. This kit cannot run new inference.
 
-#### AWS resources and permissions
+**E1.73 on a configured workstation.** Look for **AWS Cloud · On-demand** at localhost:5173. Its launcher uses `app.serve(demand=True)` with verified private configuration. HOLD indicates the legacy mode. The checks below do not enable AWS.
 
-![IAM lists separate roles for Lambda functions and ECS tasks.](../../images/5-Workshop/iam-roles.png)
+### 2. Prepare for the AWS exercises
 
-*IAM lists separate roles for Lambda functions and ECS tasks.*
+1. Confirm Sydney (`ap-southeast-2`), the E1 environment and your assigned role. Distinguish Lambda permissions, ECS task execution permissions and the worker’s data access.
+2. Check Terraform 1.17.2, AWS provider 6.73.0 and the lock file. Match API, dispatcher and observer packages to `services/research_v1/ondemand/package.py`.
+3. Run these offline checks from the repository root. If packages or providers are missing, record the gap and continue with the configuration review.
 
-![The Cognito user pool uses Asia Pacific (Sydney) as its primary Region.](../../images/5-Workshop/identity-region.png)
+```sh
+.venv/bin/python -B infra/aws-e1/check_root.py
+.venv/bin/python -B infra/aws-e1/activation/check.py
+```
 
-*The Cognito user pool uses Asia Pacific (Sydney) as its primary Region.*
+**Expected result:** configuration and mock plan checks finish without reading live AWS state. They do not authorize a job.
 
-![Amazon ECS lists three active task definitions. An active definition does not mean a task is running.](../../images/5-Workshop/task-definitions.png)
+![Local image selection screen](../../images/5-Workshop/local-dashboard.png)
 
-*Amazon ECS lists three active task definitions. An active definition does not mean a task is running.*
+**E1.72 background references**
 
-![The worker task specifies 2 vCPUs and 4 GiB of memory.](../../images/5-Workshop/task-size.png)
-
-*The worker task specifies 2 vCPUs and 4 GiB of memory.*
-
-![The S3 prefixes separate input images, models and predictions.](../../images/5-Workshop/storage.png)
-
-*The S3 prefixes separate input images, models and predictions.*
-
-<!-- Confirm the Region, IAM roles, ECR image digest, API access and authentication. -->
-
-#### Environment check
-
-![The local dashboard lets the user choose an image or run a sample.](../../images/5-Workshop/local-dashboard.png)
-
-*The local dashboard lets the user choose an image or run a sample.*
-
-<!-- Label the local view and saved result separately. Do not call a replay a new cloud run. -->
+- [frontend/e1-offline/dual/README.md](https://github.com/LUONGDUCTHINH/marstriage-ai/blob/27c7a0f6c24e2690e6841b7ed3190295dad67736/frontend/e1-offline/dual/README.md)
+- [infra/aws-e1/README.md](https://github.com/LUONGDUCTHINH/marstriage-ai/blob/27c7a0f6c24e2690e6841b7ed3190295dad67736/infra/aws-e1/README.md)

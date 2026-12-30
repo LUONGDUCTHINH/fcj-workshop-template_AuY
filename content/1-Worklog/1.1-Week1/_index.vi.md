@@ -1,14 +1,14 @@
 ---
 title: "Nhật ký công việc tuần 1"
-date: 2026-10-23
+date: 2026-10-14
 weight: 1
 chapter: false
 pre: " <b> 1.1. </b> "
 ---
 
-**Thời gian:** 23/10/2026
+**Thời gian:** 14/10/2026 – 16/10/2026
 
-**Trạng thái:** Tuần khởi đầu chưa trọn vẹn (chỉ có thứ Sáu).
+**Trạng thái:** Tuần đầu tiên của chương trình FCAJ, từ thứ Tư đến thứ Sáu.
 
 ### Mục tiêu tuần 1:
 
@@ -19,9 +19,13 @@ pre: " <b> 1.1. </b> "
 
 | Thứ | Công việc | Ngày bắt đầu | Ngày hoàn thành | Tài liệu tham khảo |
 | :---: | :--- | :---: | :---: | :--- |
-| 6 | **Kiến thức nền tảng đám mây:** <br>&emsp; - Bắt đầu tìm hiểu kiến thức nền tảng về điện toán đám mây và các nhóm dịch vụ AWS <br>&emsp; - xác định mục tiêu học tập cho những tuần tiếp theo | 23/10/2026 | 23/10/2026 | [Video 1](https://youtu.be/7HKot-brXFE) <br> [Video 2](https://youtu.be/JIbIYCM48to) |
+| 4 | **Làm quen với FCAJ** và xác định mục tiêu học AWS trong kỳ thực tập. | 14/10/2026 | 14/10/2026 | [Video 1](https://youtu.be/7HKot-brXFE) |
+| 5 | **Điện toán đám mây** – So sánh cách cấp phát tài nguyên trên AWS với việc chuẩn bị máy chủ tại chỗ. | 15/10/2026 | 15/10/2026 | [Video 1](https://youtu.be/7HKot-brXFE) |
+| 6 | **Các nhóm dịch vụ AWS** – Phân loại dịch vụ điện toán, lưu trữ, cơ sở dữ liệu và mạng, sau đó lập kế hoạch học cho các tuần tiếp theo. | 16/10/2026 | 16/10/2026 | [Video 2](https://youtu.be/JIbIYCM48to) |
 
 ### Kết quả đạt được tuần 1:
+
+Qua FCAJ, tôi học cách chọn dịch vụ AWS từ nhu cầu cụ thể. Với một ứng dụng xử lý ảnh, tôi cần xác định nơi lưu ảnh, nơi chạy chương trình và ai được phép truy cập.
 
 - Có hiểu biết ban đầu về dịch vụ đám mây và sự khác biệt so với hạ tầng tại chỗ truyền thống.
 - Xác định điện toán, lưu trữ, cơ sở dữ liệu và mạng là các nội dung cần tìm hiểu tiếp theo.
