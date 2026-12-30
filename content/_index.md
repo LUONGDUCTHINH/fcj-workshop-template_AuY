@@ -9,6 +9,12 @@ chapter: false
 
 **Student** · Lương Đức Thịnh
 
+**University** · Greenwich Việt Nam
+
+**Email** · [luongthinh11889@gmail.com](mailto:luongthinh11889@gmail.com)
+
+**Phone** · [0948884254](tel:+84948884254)
+
 **Program** · First Cloud AI Journey (FCAJ)
 
 **Internship period** · 14 October – 31 December 2026
