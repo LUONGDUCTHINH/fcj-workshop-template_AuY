@@ -19,6 +19,15 @@ Follow one Mars terrain image through **MARSTRIAGE-AI**. Inspect a segmentation 
 
 On 30 December 2026, the **E1.73 On-demand** job in Sydney reached `SUCCEEDED`. All 13 files in `E1.73-results.zip` matched the SHA-256 digests in `completed.json`. E1.72 is retained as an earlier test milestone.
 
+### Four questions to follow through the workshop
+
+| Question | Start here | Evidence to keep |
+|---|---|---|
+| Who can submit an image? | [5.3 · Identity and admission](5.3-lambda-api-gateway/#part-5-3-2) | API response and job alias |
+| Which image did the worker process? | [5.4 · Signed upload](5.4-s3-sqs/#part-5-4-2) | S3 version and checksum |
+| When does compute stop? | [5.5 · Task lifecycle](5.5-ecs-fargate/#part-5-5-9) | Matching ECS stop record |
+| How can we trust an output? | [5.7 · Test cases](5.7-system-integration-and-testing/#part-5-7-6) | Verified archive and review notes |
+
 #### Contents
 
 1. [Introduction](5.1-introduction/)

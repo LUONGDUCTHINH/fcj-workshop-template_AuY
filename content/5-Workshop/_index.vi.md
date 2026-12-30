@@ -19,6 +19,15 @@ Theo dõi một ảnh địa hình sao Hỏa qua **MARSTRIAGE-AI**. Bạn sẽ x
 
 Ngày 30/12/2026, tác vụ **E1.73 On-demand** tại Sydney đạt trạng thái `SUCCEEDED`. Cả 13 tệp trong `E1.73-results.zip` khớp SHA-256 trong `completed.json`. E1.72 là mốc thử nghiệm trước đó.
 
+### Bốn câu hỏi xuyên suốt bài thực hành
+
+| Câu hỏi | Bắt đầu từ | Bằng chứng cần giữ |
+|---|---|---|
+| Ai được phép gửi ảnh? | [5.3 · Xác thực và tiếp nhận](5.3-lambda-api-gateway/#part-5-3-2) | Phản hồi API và bí danh tác vụ |
+| Worker xử lý phiên bản ảnh nào? | [5.4 · Tải ảnh qua URL ký sẵn](5.4-s3-sqs/#part-5-4-2) | Phiên bản S3 và mã băm |
+| Khi nào tài nguyên tính toán dừng? | [5.5 · Vòng đời tác vụ](5.5-ecs-fargate/#part-5-5-9) | Bản ghi dừng đúng tác vụ ECS |
+| Kiểm tra kết quả bằng cách nào? | [5.7 · Ca kiểm thử](5.7-system-integration-and-testing/#part-5-7-6) | Bộ tệp đã xác minh và ghi chú rà soát |
+
 #### Nội dung
 
 1. [Giới thiệu](5.1-introduction/)
