@@ -61,7 +61,7 @@ Hai chương trình kiểm tra ngoại tuyến dưới đây đánh giá cấu h
 
 ## 5.2.3 Các chế độ giao diện và giới hạn {#part-5-2-3}
 
-Trên máy phát triển, phiên bản cũ phục vụ [giao diện](http://localhost:5173/) tại cổng 5173. Chế độ **Local** dùng CPU và bộ mô hình riêng. Bản minh họa ngoại tuyến chỉ hiển thị kết quả có sẵn, không phân tích ảnh mới.
+Trên máy phát triển, phiên bản cũ phục vụ giao diện tại `http://localhost:5173/`. Chế độ **Local** dùng CPU và bộ mô hình riêng. Bản minh họa ngoại tuyến chỉ hiển thị kết quả có sẵn, không phân tích ảnh mới.
 
 **Thông tin môi trường và lệnh khởi chạy Local.**
 

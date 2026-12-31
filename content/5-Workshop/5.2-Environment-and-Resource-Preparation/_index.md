@@ -61,7 +61,7 @@ The offline checks below cover the root and activation configuration. They do no
 
 ## 5.2.3 Dashboard modes and limitations {#part-5-2-3}
 
-On the development workstation, the legacy launcher served the [dashboard](http://localhost:5173/) on port 5173. **Local** used the CPU and the private model bundle. The offline demo displayed an existing prediction without running the model on a new image.
+On the development workstation, the legacy launcher served the dashboard at `http://localhost:5173/`. **Local** used the CPU and the private model bundle. The offline demo displayed an existing prediction without running the model on a new image.
 
 **Local launcher and environment references.**
 
