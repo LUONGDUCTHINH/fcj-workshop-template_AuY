@@ -1,6 +1,6 @@
 ---
-title: "Event 1"
-date: 2026-10-24
+title: "Sự kiện 1"
+date: 2026-10-21
 weight: 1
 chapter: false
 pre: " <b> 4.1. </b> "
@@ -8,28 +8,20 @@ pre: " <b> 4.1. </b> "
 
 # First Cloud AI Journey Meetup
 
-### Mục đích sự kiện
+**21/10/2026 · 09:00–12:00 · Tầng 26, Bitexco Financial Tower, TP. Hồ Chí Minh**
 
-Buổi meetup kết nối các kỹ sư cloud, chuyên gia công nghệ và sinh viên để tìm hiểu ứng dụng thực tế của AWS và AI Agent.
+### Khoảng lặng trong một cuộc gọi
 
-### Diễn giả và nội dung nổi bật
+Trong phần demo của Kiệt Trần (Revve AI), em chú ý đến khoảng thời gian từ lúc người gọi nói xong đến khi trợ lý trả lời bằng tiếng Việt. Chỉ cần khoảng lặng kéo dài, người gọi có thể tưởng hệ thống chưa nghe rõ và lặp lại câu hỏi. Đó là cách dễ hình dung nhất để hiểu vì sao độ trễ lại quan trọng với tổng đài AI.
 
-- **Kiệt Trần (Revve AI) – Voice AI contact center:** phần demo AI gọi điện bằng tiếng Việt minh họa tầm quan trọng của độ trễ thấp và khả năng hội thoại tự nhiên.
-- **Long Huỳnh (Styl Solution) – AWS Resource Access Manager:** chia sẻ tài nguyên giữa các tài khoản AWS và mối liên hệ giữa IAM policy với Service Control Policy.
-- **Thịnh Nguyễn (Styl Solution) – Kiểm thử bảo mật AWS:** kết hợp đánh giá mã hạ tầng vào quy trình phát triển và kiểm tra ứng dụng trước khi đưa lên production.
-- **Xuân An (AWS Student Builder Group HCMUTE) – Amazon Bedrock AgentCore:** triển khai Agent và quản lý bộ nhớ ngắn hạn, dài hạn.
-- **Khoa Kiều (ACB) và Nghi Danh (AWS Community Builder) – Kiro Crew:** hỗ trợ review code bằng AI, quản lý context window, tạo artifact và thiết lập giới hạn an toàn cho Agent.
+### Ai được phép làm gì?
 
-### Bài học rút ra
+Long Huỳnh và Thịnh Nguyễn (Styl Solution) tiếp cận câu hỏi này từ hai góc độ. Long trình bày cách chia sẻ tài nguyên giữa các tài khoản bằng AWS Resource Access Manager và cách đối chiếu quyền IAM với giới hạn của tổ chức (SCP). Thịnh nói về thời điểm kiểm tra mã hạ tầng và ứng dụng để phát hiện vấn đề trước khi phát hành.
 
-- AI giọng nói cần tối ưu cả độ trễ và quy trình hội thoại, không chỉ chất lượng mô hình.
-- Chia sẻ tài nguyên cloud cần đi kèm giới hạn quyền rõ ràng.
-- AI coding agent cần được kiểm soát quyền, quản lý ngữ cảnh và ngăn thao tác phá hủy tài nguyên hoặc làm lộ thông tin xác thực.
+Với AI agent, em còn phải cân nhắc thông tin nào được giữ lại. Xuân An (AWS Student Builder Group HCMUTE) giải thích bộ nhớ trong từng phiên và giữa các phiên trên Amazon Bedrock AgentCore. Khoa Kiều (ACB) và Nghi Danh (AWS Community Builder) minh họa cách dùng Kiro Crew để rà soát mã, chọn ngữ cảnh và lưu kết quả cho người đọc kiểm tra.
 
-### Trải nghiệm tại sự kiện
+### Liên hệ với MarsTriage AI
 
-Phần demo gọi điện bằng tiếng Việt và hỏi đáp kỹ thuật giúp em hình dung rõ hơn cách các giải pháp hoạt động trong thực tế. Em đặc biệt quan tâm đến Kiro Crew vì phiên chia sẻ cho thấy AI có thể hỗ trợ phát triển phần mềm nhưng con người vẫn cần chịu trách nhiệm kiểm tra và bảo mật. Sự kiện cũng tạo động lực để em chủ động kết nối với cộng đồng cloud.
+Nếu nhờ agent xem một lỗi xử lý ảnh, em sẽ bắt đầu bằng mã tác vụ và đoạn nhật ký liên quan đã lọc thông tin nhạy cảm. Em có thể đọc đề xuất sửa lỗi trước khi quyết định có cần thay đổi hạ tầng hay không.
 
-### Hình ảnh sự kiện
-
-![Ảnh tại sự kiện 1](../../../images/4-EventParticipated/event-1.png)
+![Ảnh nhóm tại First Cloud AI Journey Meetup](../../../images/4-EventParticipated/meetup-group.png)

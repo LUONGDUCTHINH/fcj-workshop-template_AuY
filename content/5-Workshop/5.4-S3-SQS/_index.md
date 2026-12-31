@@ -1,22 +1,18 @@
 ---
-title: "Configure Amazon S3 and Amazon SQS"
+title: "Image storage and job delivery with Amazon S3 and Amazon SQS"
 weight: 4
 chapter: false
 pre: " <b> 5.4. </b> "
 aliases: ["/5-workshop/5.4-host-frontend-s3/"]
 ---
 
-**Jump to section** [5.4.1](#part-5-4-1) · [5.4.2](#part-5-4-2) · [5.4.3](#part-5-4-3) · [5.4.4](#part-5-4-4) · [5.4.5](#part-5-4-5) · [5.4.6](#part-5-4-6)
+Amazon S3 holds the image and the outputs. Amazon SQS carries only a job ID. This separation lets the worker retrieve the exact image the API accepted, even if a later upload uses the same file name.
 
-## 5.4.1 Separate object storage from job state {#part-5-4-1}
+[S3 uploads](#part-5-4-1) · [SQS retries](#part-5-4-2) · [Results](#part-5-4-3)
 
-Start with a single JPEG and write down three identifiers. The **job ID** joins events across services. The **object key** names the file. The **version ID** selects the exact bytes used by the worker. If a later object appears under the same key, reading only the latest version could invalidate a comparison with the archived mask.
+## 5.4.1 Versioned input and output objects {#part-5-4-1}
 
-In the S3 console, open the E1 bucket. Under **Properties**, check versioning and default encryption. Under **Permissions**, confirm that Block Public Access is enabled. In **Objects**, enable version display. A JPEG ends in `image.jpg` and a PNG in `image.png`. A prefix groups keys for browsing. It does not establish that all files for a run are present.
-
-## 5.4.2 Follow the signed upload {#part-5-4-2}
-
-The signed URL delegates one temporary operation to the browser. In `frontend/e1-offline/local/aws_bridge.js`, the client expects a PUT valid for 600 seconds. The browser supplies the file length, while the client verifies the required headers before sending. An image editor that re-encodes a JPEG between selection and upload changes the bytes even if the picture looks identical.
+The browser uploads directly to a private, versioned bucket using a presigned URL with a ten-minute upload window. The object key identifies the location, the version ID identifies the upload, and the checksum identifies the bytes. Re-encoding a JPEG can change that checksum without visibly changing the picture.
 
 | Field | What it protects against |
 |---|---|
@@ -25,81 +21,60 @@ The signed URL delegates one temporary operation to the browser. In `frontend/e1
 | `x-amz-checksum-sha256` | A change in the uploaded bytes. S3 receives the digest encoded in Base64. |
 | `x-amz-server-side-encryption` | A mismatch with the required `AES256` setting. |
 
-1. Find the data bucket and versioning configuration in `s3.tf`. During an approved session, inspect the S3 object version after upload.
-2. Choose a test image. The browser uses the assigned URL to PUT the image at its S3 key. Record size, version and SHA-256 in the internal run record.
-3. The API checks the S3 version, size, format, SHA-256 and encryption. A DynamoDB transaction pins the version, sets `ARMED` and increments the daily count. The API invokes the dispatcher asynchronously. The dispatcher waits for the observer heartbeat and transitions to `SPENT` before publishing to SQS and requesting Fargate execution.
+The Review API compares object metadata with the job record. The worker reads the accepted version of `inputs/jobs/<job_id>/image.jpg`. The E1.72 screenshots below show the input and the corresponding result objects under `predictions/`.
 
-In S3, open `inputs/jobs/<job_id>/image.jpg`. Under `predictions/`, find the folder beginning with the same job ID. For E1.73, look for an ID starting with `e173`. The two examples below come from the earlier E1.72 run.
+![S3 input object for one upload](../../images/5-Workshop/console/s3-input.jpg)
 
-![E1.72 stored one 312.2 KB input named image.jpg.](../../images/5-Workshop/console/s3-input.jpg)
+*Figure 5.4.1. The S3 input prefix contains the original image for a single job.*
 
-*E1.72 stored one 312.2 KB input named image.jpg.*
+![S3 object list with result files and a completion manifest](../../images/5-Workshop/console/s3-results.jpg)
 
-![S3 counts 14 objects including 13 output files and the completed.json record used to verify them.](../../images/5-Workshop/console/s3-results.jpg)
+*Figure 5.4.2. Amazon S3 stores 13 result files and a separate completion manifest, completed.json.*
 
-*S3 counts 14 objects including 13 output files and the completed.json record used to verify them.*
-
-**Read-only verification.** Supply the bucket, key and version from the same authorized job. Compare the following output to `demand_api.complete`. Convert checksums to the same encoding before comparing. An ETag is not a substitute for the stored SHA-256.
+The metadata query below refers to a particular version. This distinction matters when a result is reviewed after a newer upload.
 
 ```sh
 aws s3api head-object --bucket "$BUCKET" --key "$INPUT_KEY" --version-id "$VERSION_ID" --checksum-mode ENABLED --query '[VersionId,ContentLength,ContentType,ChecksumSHA256,ServerSideEncryption]'
 ```
 
-## 5.4.3 Why use a Standard queue? {#part-5-4-3}
+## 5.4.2 Message delivery and retries {#part-5-4-2}
 
-SQS lets a producer finish publishing before the consumer is ready. The dispatcher sends a small JSON envelope. A Fargate task later receives the ID, obtains the authoritative job record and reads the pinned input. This avoids putting image bytes into the queue. The application identifies work by ID and can handle repeated delivery without relying on ordering.
+The dispatcher changes the reservation from `ARMED` to `SPENT` after the observer confirms it. It then sends the ID to the Standard queue and calls ECS separately. The queue holds the message while the worker starts.
 
-![SQS message lifecycle](../../images/5-Workshop/guides/05-en.svg)
+![The dispatcher sends an ID to SQS and starts a Fargate task separately](../../images/5-Workshop/guides/queue-delivery-en.webp)
 
-*Figure 5. A failed attempt can make a message visible again. Redrive depends on receive count. Success is recorded before deletion.*
+*Figure 5.4.3. The dispatcher sends the job ID to Amazon SQS and starts a separate Fargate task. The worker polls SQS. Repeated delivery failures move the message to the dead-letter queue.*
 
-1. Trace `dispatch` in `demand_runtime.py`. Match the SQS job ID to the admitted request.
+The message contains a schema version and the job ID, with no photograph or presigned URL:
 
    ```json
    {"schema_version": 1, "job_id": "e1730123456789abcdef0123456789ab"}
    ```
 
-2. In `sqs.tf`, check the 20-second receive wait, 900-second visibility timeout and `maxReceiveCount = 5`. Locate the dead-letter queue (DLQ) for messages exceeding that limit.
-3. Observe waiting and in-flight counts. Avoid manually consuming or deleting live messages for this exercise. On failure, check the attempt count in DynamoDB before considering a retry.
+![SQS inference queue and its dead-letter queue](../../images/5-Workshop/console/sqs-list.jpg)
 
-![The last two rows show the E1 queue and its DLQ. Both show zero available and zero in-flight messages.](../../images/5-Workshop/console/sqs-list.jpg)
+*Figure 5.4.4. Amazon SQS lists the inference queue and its dead-letter queue. Messages that reach the receive limit move to the dead-letter queue.*
 
-*The last two rows show the E1 queue and its DLQ. Both show zero available and zero in-flight messages.*
+![SQS visibility timeout and message retention settings](../../images/5-Workshop/console/sqs-e1.jpg)
 
-![The E1 queue has a DLQ enabled, four-day retention, a 15-minute visibility timeout and a 20-second receive wait.](../../images/5-Workshop/console/sqs-e1.jpg)
+*Figure 5.4.5. The inference queue hides a received message for 15 minutes and retains messages for up to four days.*
 
-*The E1 queue has a DLQ enabled, four-day retention, a 15-minute visibility timeout and a 20-second receive wait.*
-
-**Self-check:** identify where the image (S3), state (DynamoDB) and queued job ID (SQS) are held.
-
-## 5.4.4 Read the configuration as a timeline {#part-5-4-4}
-
-| Setting | Effect on this exercise |
+| Setting | Effect on job delivery |
 |---|---|
-| Standard | A job may reappear. Check its saved state before performing inference. |
+| Standard | Messages may arrive more than once. The saved job state prevents a completed prediction from running again. |
 | Long polling · 20 s | A receive call can return early when work arrives. This wait does not delay an available job by 20 seconds. |
 | Visibility · 900 s | After receipt the message is temporarily hidden. The worker also sets a 900-second lease when claiming work. |
 | Retention · 4 days | Limits how long the main queue keeps a message. It does not control the lifetime of S3 files. |
 | SSE-SQS | SQS manages encryption at rest. The task role still needs access to the queue. |
 | DLQ · 14 days | A separate queue holds messages moved by the redrive policy for diagnosis. |
 
-## 5.4.5 Distinguish delivery from inference attempts {#part-5-4-5}
+The worker allows **three processing attempts**. SQS moves a message to the DLQ after **five receives** under the redrive policy. A delivery that does not lead to a successful claim still counts as a receive. That difference explains why a job may reach `FAILED` before its message reaches the DLQ.
 
-Open `services/research_v1/inference/queue_worker.py` beside `infra/aws-e1/sqs.tf`. The worker caps its own attempts at **3**. The queue uses **5** as its receive threshold. A receive may find a completed record or fail to acquire a claim. Neither case represents a new model execution. A job marked FAILED therefore need not appear immediately in the DLQ.
+An exception after a claim leads to `RETRY_PENDING` or `FAILED`. On that path the worker requests a 60-second visibility timeout. A visible message does not launch another Fargate task. If only the acknowledgement failed after `SUCCEEDED`, a later consumer can remove the duplicate without rerunning the model.
 
-**Example A.** An inference exception occurs after a claim. The worker records `RETRY_PENDING` or `FAILED` based on the attempt counter and requests a visibility change to 60 seconds on that error path. Becoming visible again does not start a new Fargate task. Check the controller before planning recovery.
+## 5.4.3 Queue activity and result integrity {#part-5-4-3}
 
-**Example B.** The worker saves `SUCCEEDED` but deletion of the message fails. On redelivery, the success check lets the consumer acknowledge the message without computing a second mask. Compare the result version and log entries before counting this as two jobs.
-
-## 5.4.6 Verify one complete exchange {#part-5-4-6}
-
-1. Before an isolated exercise, record the main queue's available, delayed and in-flight counts and the DLQ depth. Use the Monitoring view. Polling manually would change what the worker observes.
-2. For the same job, record the pinned S3 input, worker log time and output prefix. Short jobs may finish between metric samples. An empty queue alone cannot demonstrate success.
-3. Find `completed.json` alongside the 13 result files. Match names and digests before opening a preview. If a file is missing, preserve the manifest, mark the set incomplete and inspect worker logs before another submission.
-
-### Lab · Read queue attributes without receiving a message
-
-Set `QUEUE_URL` to the E1 queue URL shown in the console. Keep the response private if it contains account identifiers. Record the three approximate counts with a timestamp. Repeat after the worker exits and compare both samples with its log stream.
+The SQS counters below are approximate. An empty queue can mean that the worker already received the message or that dispatch never occurred. For an `UPLOADED` job, the dispatcher logs and the DLQ help distinguish these cases. The evidence of a complete result is the set of 13 matching files listed in [the archive verification](../5.7-system-integration-and-testing/#part-5-7-4).
 
 ```sh
 aws sqs get-queue-attributes --region ap-southeast-2 \
@@ -109,8 +84,6 @@ aws sqs get-queue-attributes --region ap-southeast-2 \
     ApproximateNumberOfMessagesNotVisible ApproximateNumberOfMessagesDelayed \
   --query Attributes
 ```
-
-If available is zero and not-visible is one, a consumer may still hold a message. If both are zero but the delayed count is positive, work can become visible later. If all are zero while a job is still UPLOADED, inspect dispatch and the matching queue name. Check the DLQ separately using its own URL.
 
 **E1.72 background references**
 

@@ -1,94 +1,78 @@
 ---
-title: "Tích hợp và kiểm thử hệ thống"
+title: "Kiểm thử tích hợp và đánh giá kết quả"
 weight: 7
 chapter: false
 pre: " <b> 5.7. </b> "
 ---
 
-**Đi tới mục** [5.7.1](#part-5-7-1) · [5.7.2](#part-5-7-2) · [5.7.3](#part-5-7-3) · [5.7.4](#part-5-7-4) · [5.7.5](#part-5-7-5) · [5.7.6](#part-5-7-6) · [5.7.7](#part-5-7-7) · [5.7.8](#part-5-7-8)
+Lần chạy E1.73 được lưu tại Sydney tạo ra tệp ZIP chứa đủ 13 tệp dự kiến. Giá trị băm của cả 13 tệp đều khớp với bản kê khai. Kết quả này xác nhận bộ tệp được chuyển đến người dùng còn nguyên vẹn. Độ chính xác của đường biên địa hình và việc giải phóng lượt xử lý cần có bằng chứng riêng.
 
-## 5.7.1 Chuẩn bị một phép so sánh có thể lặp lại {#part-5-7-1}
+[Local](#part-5-7-1) · [AWS On-demand](#part-5-7-2) · [Hiệu chỉnh](#part-5-7-3) · [Bộ tệp](#part-5-7-4) · [Thời gian](#part-5-7-5)
 
-Dùng một ảnh nguồn và một người rà soát. Trước khi chọn chế độ, ghi mã băm tệp, kích thước gốc, phiên bản ứng dụng, phiên bản mô hình và múi giờ. Đặt tên L1 cho lượt Local và C1 cho lượt Cloud. Giữ nguyên tệp gốc để phát hiện khác biệt do cắt, chuyển định dạng hoặc xoay ảnh.
+## 5.7.1 Xử lý ảnh ở chế độ Local {#part-5-7-1}
 
-Vùng đầu vào giúp xác nhận ảnh đã gửi. Khu vực tiến độ cho biết giao diện đang chờ thao tác nào. Trình xem cho phép so sánh các lớp ảnh, còn công cụ rà soát ghi quyết định của người dùng. Bản demo lưu sẵn giúp làm quen thao tác nhưng chưa chứng minh được dịch vụ đang hoạt động.
+Giao diện Local nhận ảnh JPEG hoặc PNG tối đa 10 MiB, với mỗi chiều không quá 4.096 điểm ảnh. Ví dụ cho thấy phần ảnh cắt ở giữa trước khi mô hình chạy trên CPU. Hai ảnh cùng tên chưa đủ để kết luận phiên bản chạy trên AWS đã xử lý cùng một vùng ảnh.
 
-## 5.7.2 Chạy lượt đối chứng trên máy cá nhân {#part-5-7-2}
+![Giao diện Local trước khi chọn ảnh](../../../images/5-Workshop/demo/frame-9.jpg)
 
-1. Ở chế độ **Local** của mục 5.2, tải JPEG hoặc PNG tối đa 10 MiB và 4096 pixel mỗi chiều. Kiểm tra vùng cắt giữa rồi chọn **Phân tích AI**.
-2. Thử chọn tệp văn bản. Giao diện cần từ chối hoặc không cho chọn. Quay lại ảnh hợp lệ.
+*Hình 5.7.1. Giao diện Local nhận ảnh từ máy người dùng.*
 
-#### Chạy thử trên CPU
+![Ảnh xem trước hình vuông của Mars.jpg ở chế độ Local](../../../images/5-Workshop/demo/frame-6.jpg)
 
-![Chọn Local rồi bấm “Chọn ảnh trên máy” hoặc kéo ảnh vào vùng tải lên.](../../../images/5-Workshop/demo/frame-9.jpg)
+*Hình 5.7.2. Màn hình xem trước hiển thị ảnh Mars.jpg với kích thước 1024 × 1024 điểm ảnh.*
 
-*Hình 5.7.1 — Chọn Local rồi bấm “Chọn ảnh trên máy” hoặc kéo ảnh vào vùng tải lên.*
+![Giao diện Local hiển thị trạng thái đang phân tích](../../../images/5-Workshop/demo/frame-7.jpg)
 
-![Kiểm tra ảnh Mars.jpg kích thước 1024 × 1024 trước khi phân tích.](../../../images/5-Workshop/demo/frame-6.jpg)
+*Hình 5.7.3. Khi SegFormer-B0 chạy trên CPU, nút phân tích chuyển sang trạng thái “Đang phân tích”.*
 
-*Hình 5.7.2 — Kiểm tra ảnh Mars.jpg kích thước 1024 × 1024 trước khi phân tích.*
+Để so sánh Local (L1) với AWS (C1), hai lần chạy cần dùng cùng dữ liệu ảnh, vùng cắt, trọng số và phiên bản ứng dụng. Điểm nằm trong vùng đồng nhất giúp phát hiện sai khác về lớp địa hình, còn điểm ở mép đá giúp nhận ra độ lệch nhỏ giữa hai mặt nạ. Các ảnh chụp hiện có chưa ghi lại một cặp kết quả đáp ứng đủ điều kiện này.
 
-![Khi SegFormer-B0 chạy trên CPU, nút phân tích chuyển sang trạng thái “Đang phân tích”.](../../../images/5-Workshop/demo/frame-7.jpg)
+## 5.7.2 Gửi ảnh qua AWS On-demand {#part-5-7-2}
 
-*Hình 5.7.3 — Khi SegFormer-B0 chạy trên CPU, nút phân tích chuyển sang trạng thái “Đang phân tích”.*
+Hồ sơ E1.73 ghi nhận một ảnh được tiếp nhận. Cognito xác thực người dùng, trình duyệt tải ảnh lên S3 và API tiếp nhận công việc. Hệ thống tính lượt này vào hạn mức chung dù kết quả xử lý sau đó thành công hay thất bại.
 
-Khi có kết quả, giữ mặt nạ ban đầu. Chọn một vùng nằm giữa bề mặt đồng nhất và một vùng cắt qua đường biên. Ghi tọa độ trên ảnh đã đổi kích thước. Đây là hai vị trí cần đối chiếu tiếp trên kết quả Cloud.
+![Giao diện AWS On-demand trước khi đăng nhập](../../../images/5-Workshop/demo/frame-5.jpg)
 
-## 5.7.3 Chạy một yêu cầu AWS On-demand {#part-5-7-3}
+*Hình 5.7.4. Giao diện đám mây sử dụng Amazon Cognito để đăng nhập.*
 
-1. Chọn **AWS Cloud · On-demand**, đăng nhập Cognito và kiểm tra ảnh xem trước.
-2. Nhấn **Phân tích AI** một lần và giữ nguyên tab. Nếu hệ thống bận, chờ lượt trước kết thúc. Khi hiện 13/13, tải ZIP và ghi mã tác vụ vào hồ sơ nội bộ.
+![Biểu mẫu đăng nhập Cognito đã ẩn thông tin tài khoản](../../../images/5-Workshop/demo/cognito.jpg)
 
-**E1.73 On-demand** xử lý một ảnh mỗi lượt và một tác vụ tại một thời điểm. Cả môi trường dùng chung 10 lượt mỗi ngày, đặt lại lúc 00:00 giờ Việt Nam. Hệ thống tính lượt khi chấp nhận ảnh sau bước xác minh trên S3, kể cả khi suy luận sau đó thất bại.
+*Hình 5.7.5. Màn hình đăng nhập Cognito đã ẩn thông tin tài khoản.*
 
-#### Đăng nhập và theo dõi tác vụ AWS
+![Ảnh xem trước và mã công việc đã ẩn trên giao diện AWS](../../../images/5-Workshop/demo/aws-job.jpg)
 
-![Trong phiên AWS Cloud, chọn “Đăng nhập AWS Cognito” để bắt đầu xác thực.](../../../images/5-Workshop/demo/frame-5.jpg)
+*Hình 5.7.6. Giao diện theo dõi ảnh qua mã công việc. Ảnh chụp đã ẩn mã này.*
 
-*Hình 5.7.4 — Trong phiên AWS Cloud, chọn “Đăng nhập AWS Cognito” để bắt đầu xác thực.*
+Trình duyệt hỏi trạng thái khoảng năm giây một lần trong tối đa 840 giây. Khi hết thời gian, trình duyệt ngừng truy vấn nhưng máy chủ có thể đã lưu kết quả của cùng công việc. Việc hết thời gian chờ trên trình duyệt chưa đủ để kết luận chương trình xử lý gặp lỗi.
 
-![Biểu mẫu đăng nhập Cognito. Thông tin tài khoản đã được che.](../../../images/5-Workshop/demo/cognito.jpg)
+## 5.7.3 Chất lượng dự đoán và hiệu chỉnh thủ công {#part-5-7-3}
 
-*Hình 5.7.5 — Biểu mẫu đăng nhập Cognito. Thông tin tài khoản đã được che.*
+Đá và bóng đổ là ví dụ cho sự khác biệt giữa độ tin cậy của nhãn và độ chính xác của đường biên. Lớp phủ đặt đường biên dự đoán lên ảnh gốc. Các mảng dữ liệu cho biết mô hình phân bổ xác suất cho những lớp cạnh tranh tại từng điểm ảnh như thế nào.
 
-![Sau khi gửi ảnh, giữ nguyên tab để theo dõi trạng thái tác vụ. Mã tác vụ đã được che.](../../../images/5-Workshop/demo/aws-job.jpg)
-
-*Hình 5.7.6 — Sau khi gửi ảnh, giữ nguyên tab để theo dõi trạng thái tác vụ. Mã tác vụ đã được che.*
-
-Sau lần đọc đầu tiên, giao diện hỏi tiến độ khoảng năm giây một lần. Cửa sổ theo dõi có thể kéo dài tới 840 giây. Khi giao diện hết thời gian chờ, điều chắc chắn là quá trình quan sát đã kết thúc. Hãy kiểm tra riêng bản ghi và tác vụ ECS. Gửi mới có thể tiêu tốn thêm một lượt trong ngày.
-
-## 5.7.4 Đọc các lớp kết quả {#part-5-7-4}
-
-| Tệp hoặc lớp ảnh | Câu hỏi cần trả lời |
+| Tệp hoặc lớp | Vai trò khi đánh giá |
 |---|---|
-| `input_resized.png` | Hai lượt có cùng mốc địa hình và vùng đệm không? Căn chỉnh trước khi so từng pixel. |
-| `mask_ids.png` | Mô hình gán lớp nào? Đọc mã số nguyên để đếm pixel. |
-| `mask_color.png` và `overlay.png` | Biên dự đoán đi theo ranh giới thật hay bóng đổ? Thay độ trong suốt để xem cả hai lớp. |
-| `confidence.npy` | Lớp đứng đầu nhận bao nhiêu xác suất sau hiệu chỉnh? |
-| `entropy.npy` và `calibrated_entropy.npy` | Vùng nào có xác suất phân tán giữa các lớp? So hai bản đồ trước và sau hiệu chỉnh nhiệt độ. |
-| `terrain_concern.npy` | Trọng số địa hình kết hợp với độ bất định đã hiệu chỉnh ra sao? Lớp minh họa này không chứng nhận an toàn tuyến đường. |
+| `input_resized.png` | Khung tham chiếu cho các mốc địa hình và vùng đệm. |
+| `mask_ids.png` | Nhãn địa hình dạng số nguyên dùng để đếm điểm ảnh. |
+| `mask_color.png` và `overlay.png` | Đường biên dự đoán so với ảnh gốc. |
+| `confidence.npy` | Xác suất đã hiệu chỉnh của lớp có xác suất cao nhất. |
+| `entropy.npy` và `calibrated_entropy.npy` | Độ bất định trước và sau khi hiệu chỉnh bằng nhiệt độ. |
+| `terrain_concern.npy` | Trọng số địa hình kết hợp với độ bất định đã hiệu chỉnh. Điểm này không xác nhận một tuyến đường an toàn. |
 
-Mở ảnh chồng lớp, thay đổi độ phủ và chọn một ranh giới khó phân biệt. Đối chiếu với bản đồ độ tin cậy và entropy.
+![Giao diện AWS sau khi xác minh đủ 13 tệp](../../../images/5-Workshop/demo/aws-mask.jpg)
 
-#### So sánh kết quả AWS và Local
+*Hình 5.7.7. Giao diện AWS ghi nhận đủ 13 tệp và hiển thị lớp phủ phân vùng.*
 
-![Giao diện AWS xác nhận 13/13 tệp. Chọn “Phân đoạn” để đối chiếu mặt nạ với ảnh gốc.](../../../images/5-Workshop/demo/aws-mask.jpg)
+![Thanh trượt so sánh ảnh gốc với bản đồ mức lưu ý](../../../images/5-Workshop/demo/frame-3.jpg)
 
-*Hình 5.7.7 — Giao diện AWS xác nhận 13/13 tệp. Chọn “Phân đoạn” để đối chiếu mặt nạ với ảnh gốc.*
+*Hình 5.7.8. Thanh phân cách chia ảnh gốc và lớp mức lưu ý trên AWS.*
 
-![Trên AWS, kéo thanh chia ở lớp “Mức lưu ý” để đối chiếu vùng đá với ảnh gốc.](../../../images/5-Workshop/demo/frame-3.jpg)
+![Bảng đánh giá ở chế độ Local bên cạnh bản đồ mức lưu ý](../../../images/5-Workshop/demo/frame-8.jpg)
 
-*Hình 5.7.8 — Trên AWS, kéo thanh chia ở lớp “Mức lưu ý” để đối chiếu vùng đá với ảnh gốc.*
+*Hình 5.7.9. Chế độ Local có lớp mức lưu ý và bảng đánh giá riêng để hiệu chỉnh nhãn.*
 
-![Trên Local, đối chiếu lớp “Mức lưu ý” rồi mở thẻ “Đánh giá” để bắt đầu hiệu chỉnh.](../../../images/5-Workshop/demo/frame-8.jpg)
+**Độ bất định.** Hai điểm ảnh có thể có cùng xác suất cao nhất nhưng entropy khác nhau. Ví dụ, `[0.50, 0.50, 0, 0]` có entropy chuẩn hóa là 0,50, còn `[0.50, 0.25, 0.25, 0]` có giá trị 0,75. Ở điểm thứ hai, xác suất phân bố trên ba lớp thay vì hai.
 
-*Hình 5.7.9 — Trên Local, đối chiếu lớp “Mức lưu ý” rồi mở thẻ “Đánh giá” để bắt đầu hiệu chỉnh.*
-
-Pixel có xác suất [0.50, 0.50, 0, 0] có entropy chuẩn hóa bằng 0,5. Pixel có xác suất [0.50, 0.25, 0.25, 0] có entropy bằng 0,75. Cả hai đều có cùng xác suất lớn nhất. Hãy xem những lớp nào cạnh tranh trước khi kết luận về vùng sáng trên bản đồ entropy.
-
-### Thực hành · Tính lại điểm rà soát
-
-Tại thư mục đã giải nén, mở mảng entropy chưa hiệu chỉnh. Khung 256 × 256 có 65.536 giá trị. Lấy 10% và làm tròn lên được 6.554 pixel. Phép tính sau giữ phần đệm và dùng ngưỡng trong cấu hình E1.
+E1 lấy trung bình 10% giá trị entropy gốc cao nhất, tính cả vùng đệm. Sau khi làm tròn lên, nhóm này gồm 6.554 trong 65.536 điểm ảnh. Phép tính dưới đây tương ứng với trường `uncertainty_top10_mean_entropy` trong `result.json`. Ngưỡng này đánh dấu ảnh cần xem xét, không đo tỷ lệ điểm ảnh bị phân loại sai.
 
 ```python
 import math
@@ -102,15 +86,7 @@ score = np.sort(h.ravel())[-k:].mean(dtype=np.float64)
 print(k, score, score >= 0.5229944672944172)
 ```
 
-Đối chiếu điểm với `uncertainty_top10_mean_entropy` trong `result.json`. Sai số nhỏ có thể do độ chính xác số học. Nếu chênh lệch lớn, kiểm tra xem có dùng nhầm mảng đã hiệu chỉnh, ảnh PNG xem trước hay bộ kết quả của lượt khác không. Khi gần ngưỡng, hãy xem giá trị gốc trước khi kết luận cờ rà soát thay đổi.
-
-## 5.7.5 Ghi lại hiệu chỉnh của người rà soát {#part-5-7-5}
-
-Trên Local, chọn lớp đúng, sửa một vùng nhỏ và xác nhận. Xuất mặt nạ gốc, bản sửa và lịch sử trước khi tải lại trang. Kiểm tra hai mặt nạ chỉ khác nhau tại vùng đã sửa.
-
-Ghi lý do ngắn, chẳng hạn “đường biên đi theo bóng đổ trên đá”. Nếu chưa đủ căn cứ, hãy giữ dự đoán và ghi nhận điểm còn tranh luận. Nhãn do người rà soát sửa cần được kiểm tra độc lập trước khi dùng làm nhãn chuẩn. Lưu bản sửa bên ngoài gói 13 tệp gốc.
-
-Bài kiểm tra Local tùy chọn dưới đây dùng hai ảnh mã lớp một kênh đã căn chỉnh. Phép kiểm tra báo lỗi nếu pixel thay đổi nằm ngoài hình chữ nhật đã ghi. Đặt tọa độ đúng vùng bạn vừa sửa trước khi chạy.
+**Hiệu chỉnh thủ công.** Local cho phép xuất riêng dự đoán gốc, mặt nạ đã sửa và lịch sử chỉnh sửa. Ví dụ, người đánh giá có thể dịch đường biên từ mép bóng đổ về đúng mép đá. Đoạn mã dưới đây so sánh `mask_ids.png` với `corrected_ids.png` để xác định các thay đổi có nằm trong vùng hình chữ nhật hay không. Phép so sánh này không đánh giá độ chính xác của nhãn mới. Hồ sơ hiện có chưa có cặp mặt nạ ghi nhận một lần sửa hoàn chỉnh.
 
 ```python
 from PIL import Image
@@ -120,6 +96,8 @@ before = np.asarray(Image.open("mask_ids.png"))
 after = np.asarray(Image.open("corrected_ids.png"))
 assert before.ndim == 2 and before.shape == after.shape
 x0, y0, x1, y1 = 40, 60, 80, 90
+assert 0 <= x0 < x1 <= before.shape[1]
+assert 0 <= y0 < y1 <= before.shape[0]
 changed = before != after
 outside = changed.copy()
 outside[y0:y1, x0:x1] = False
@@ -127,43 +105,34 @@ assert changed.any() and not outside.any()
 print(int(changed.sum()))
 ```
 
-## 5.7.6 Ca kiểm thử và bằng chứng {#part-5-7-6}
+**Đánh giá mô hình.** Intersection over Union (IoU) đo độ chồng lấp giữa vùng dự đoán và vùng được gán nhãn độc lập. Ví dụ, với 80 điểm ảnh đúng, 10 điểm thừa và 20 điểm bỏ sót, IoU bằng 80 / 110 ≈ 0,727. Tài liệu mô hình E1 ghi nhận mIoU **0,831145** trên tập kiểm định dùng để chọn mô hình và **0,769658** trên tập `test_min3` trước đó. Hai chỉ số này phản ánh kết quả trên các tập dữ liệu tương ứng, không đánh giá riêng bức ảnh này hay tác động của việc sửa nhãn.
 
-Bảng tách quan sát đã lưu khỏi các bài cần thực hiện. Dùng môi trường mô phỏng cho kịch bản hạn mức và lỗi. Với mỗi kết quả, ghi thời điểm và nơi lưu bằng chứng.
+## 5.7.4 Phạm vi kiểm thử và tính toàn vẹn của tệp nén {#part-5-7-4}
 
-| Mã | Đầu vào và thao tác | Mong đợi | Bằng chứng hiện có | Trạng thái |
+Hồ sơ có bằng chứng cho bốn trong mười trường hợp. Năm trường hợp chưa có bản ghi thực thi. Trường hợp còn lại liên quan đến trạng thái cuối của tác vụ ECS và lượt xử lý, điều mà ảnh tổng quan cụm chưa thể xác nhận.
+
+| Mã | Tình huống | Kết quả mong đợi | Bằng chứng hiện có | Trạng thái |
 |---|---|---|---|---|
-| TC01 | Chọn JPEG hợp lệ ở Local. | Xem trước đúng ảnh. | Ảnh chụp hiển thị Mars.jpg 1024 × 1024. | Đã quan sát |
-| TC02 | Chọn tệp văn bản. | Không chạy AI. | Chưa có bản ghi. | Chờ thử |
-| TC03 | Chọn ảnh lớn hơn 10 MiB. | Chặn tải lên. | Có giới hạn trong mã. | Chờ thử |
-| TC04 | Gửi một ảnh E1.73. | Tác vụ đạt SUCCEEDED. | Log worker báo thành công. | Đã quan sát |
-| TC05 | Đọc khi chưa đăng nhập. | Từ chối, không trả dữ liệu. | Chưa có phản hồi lưu lại. | Chờ thử |
-| TC06 | Mô phỏng đã nhận 10 lượt rồi xin thêm. | 429, không tạo task. | Có quy tắc trong mã. | Chờ thử |
-| TC07 | Sửa một vùng xác định. | Chỉ vùng đó đổi. | Cần so pixel. | Chờ thử |
-| TC08 | Tải kết quả AWS. | Mở được ZIP có 13 tệp riêng biệt. | Danh sách E1.73. | Đã quan sát |
-| TC09 | Đối chiếu ARN sau khi hoàn tất. | STOPPED và FINISHED. | Ảnh cluster rảnh chưa đủ. | Cần xác minh |
-| TC10 | So mã băm của gói đã lưu. | Khớp 13 tệp. | E1.73 ghi nhận 13/13. | Đã quan sát |
+| TC01 | Ảnh JPEG hợp lệ ở Local | Ảnh xem trước đúng tệp | Mars.jpg, 1024 × 1024 | Đã ghi nhận |
+| TC02 | Tệp văn bản | Không chạy mô hình | Chưa có bản ghi | Chưa thử |
+| TC03 | Ảnh trên 10 MiB | Chặn tải lên | Chỉ có giới hạn phía trình duyệt | Chưa thử |
+| TC04 | Một yêu cầu E1.73 | `SUCCEEDED` | Nhật ký báo thành công | Đã ghi nhận |
+| TC05 | Truy vấn chưa đăng nhập | Không trả dữ liệu | Chưa có phản hồi lưu lại | Chưa thử |
+| TC06 | Yêu cầu thứ 11 | HTTP 429, không tạo tác vụ | Chỉ có chính sách trong mã nguồn | Chưa thử |
+| TC07 | Sửa trong một vùng | Không đổi điểm ảnh ngoài vùng | Chưa có cặp mặt nạ | Chưa thử |
+| TC08 | Tệp nén kết quả | 13 tệp riêng biệt | Danh sách tệp ZIP | Đã ghi nhận |
+| TC09 | Kết thúc tác vụ | `STOPPED` và `FINISHED` | Thiếu bản ghi đối chiếu tác vụ và lượt xử lý | Chưa xác minh |
+| TC10 | Mã băm các tệp | Khớp cả 13 tệp | E1.73: 13/13 | Đã ghi nhận |
 
-Đối chiếu bộ AWS bên dưới gồm 4 ảnh đầu vào và phân vùng, 4 mảng NumPy, 4 ảnh xem trước và 1 JSON. Bản sửa thủ công được xuất riêng.
+Lần chạy tại Sydney ngày **30/12/2026** tạo bốn tệp ảnh, bốn mảng NumPy, bốn ảnh xem trước và một tệp JSON. Mã băm của cả 13 tệp đều khớp với `completed.json`. Bản kê khai này nằm riêng trên S3, ngoài bộ tệp tải về.
 
-#### Xác minh bộ kết quả E1.73 On-demand
-
-Ngày 30/12/2026, tác vụ **E1.73 On-demand** tại Sydney đạt trạng thái `SUCCEEDED`. Cả 13 tệp trong `E1.73-results.zip` khớp SHA-256 trong `completed.json`. Ảnh chụp minh họa thao tác. Chỉ so sánh mã băm bên dưới với ZIP của đúng lượt đã lưu, kể cả khi lượt mới dùng cùng ảnh.
-
-Nếu có ZIP gốc, lưu đoạn sau thành `verify.py` cạnh ZIP rồi chạy `python3 verify.py`. So sánh từng dòng với danh sách E1.73. Dừng xác nhận nếu bất kỳ tệp nào thiếu hoặc khác mã.
+Đoạn mã sau đọc trực tiếp tệp ZIP đã lưu, phát hiện tên tệp thiếu, thừa hoặc trùng trước khi đối chiếu mã SHA-256. Các mã băm trong ví dụ chỉ áp dụng cho tệp nén này. Mỗi lần dự đoán mới có bản kê khai riêng.
 
 ```python
 from hashlib import sha256
 from zipfile import ZipFile
-with ZipFile("E1.73-results.zip") as archive:
-    names = sorted(archive.namelist())
-    if len(names) != 13 or len(set(names)) != 13:
-        raise SystemExit("Unexpected file list")
-    for name in names:
-        print(name, sha256(archive.read(name)).hexdigest())
-```
 
-```text
+expected = dict(line.split() for line in """
 calibrated_entropy.npy 5f295cd1cc6da37f2af90d6e3573174773ce4fbe591e11a2f20d14204cc7427a
 calibrated_entropy_preview.png e90c712e666444c641315063c8cb776a6f78f5982cb8d6af3b19c57ba6228532
 confidence.npy 06a2fb0d2b9fa502e6604fe939ba75244f98cff0e0a6bf0f93d8d73186eead46
@@ -177,11 +146,21 @@ overlay.png 2c6396b1dd3a277ff9dad3475fe8bc1b209f0862efe5baa3eb6ef89afa521787
 result.json fd09a391e4457397f8142f72b0f02a49e3159a93ff7da39c98f44f027d891ea6
 terrain_concern.npy 5f8fff858b08c3b2661945845da3b50b3f5e3bec058f653773852a1c040e2127
 terrain_concern_preview.png 6e7bf0a59017732b2a7bcf164459a4470e9e24474752960aee50ecd33921737f
+""".strip().splitlines())
+
+with ZipFile("E1.73-results.zip") as archive:
+    names = archive.namelist()
+    if len(names) != len(expected) or set(names) != set(expected):
+        raise SystemExit("Tên tệp bị trùng hoặc không khớp")
+    for name, digest in expected.items():
+        if sha256(archive.read(name)).hexdigest() != digest:
+            raise SystemExit(f"Sai mã băm: {name}")
+print("Đã xác minh đủ 13 tệp")
 ```
 
-## 5.7.7 Tách riêng các khoảng thời gian {#part-5-7-7}
+## 5.7.5 Thời lượng tác vụ và thời gian chờ của người dùng {#part-5-7-5}
 
-Dùng truy vấn ở 5.6 để đối chiếu mã tác vụ và thời gian với DynamoDB. E1.72 là lượt thử cũ, có mã riêng. Kết quả có thể xuất hiện trước khi Fargate dừng. Dispatcher chỉ chuyển trạng thái điều phối sang `FINISHED` sau khi xác nhận đúng tác vụ ECS đã `STOPPED`.
+Ở lần chạy **E1.72** trước đó, thời gian khởi động dài hơn thời gian chạy. Các mốc ECS dưới đây thuộc cùng một tác vụ. [Khoảng thời gian trong nhật ký E1.73](../5.6-configure-cloudwatch/#part-5-6-3) thuộc lần chạy khác nên cộng hai số đo sẽ cho kết quả sai lệch.
 
 | Khoảng thời gian | Cách tính | Ý nghĩa |
 |---|---|---|
@@ -190,21 +169,7 @@ Dùng truy vấn ở 5.6 để đối chiếu mã tác vụ và thời gian vớ
 | Vòng đời task | `stoppedAt − createdAt` | Tổng cộng 72,946 giây với E1.72. |
 | Người dùng chờ | Lúc xác minh xong trừ lúc nhấn chạy. | Gồm tải ảnh, tiếp nhận, hỏi tiến độ và nhận kết quả. |
 
-Để so Local với AWS, dùng cùng mốc đầu và cuối, cùng mã băm ảnh và phiên bản mô hình. Tách lượt đầu khỏi các lượt tiếp theo, ghi phần cứng và số mẫu. Đoạn log E1.73 ở 5.6 dùng mốc khác với E1.72 nên chưa thể kết luận tốc độ đã cải thiện.
-
-### So sánh thời gian mô hình và thời gian người dùng chờ
-
-Tìm `model_load_seconds` và `single_warm_forward_and_postprocess_seconds` trong metadata kết quả nếu có. Trường đầu mô tả khởi tạo mô hình. Trong `predict.py`, đồng hồ của trường sau bắt đầu trước khi chuẩn bị ảnh và kết thúc sau khi tính các bản đồ dự đoán. Thời gian này chưa gồm tải ảnh lên từ trình duyệt hay tải ZIP về. Ghi rõ phạm vi từng khoảng khi lập bảng hiệu năng.
-
-Nếu thời gian mô hình của hai lượt gần nhau nhưng một lượt khiến người dùng chờ lâu hơn, hãy xem khoảng từ lúc gửi đến khi task bắt đầu. Sau đó so khoảng từ lúc worker báo thành công đến lần trình duyệt đọc được kết quả. Hai kiểm tra này giúp phân biệt chậm khởi động với chậm phát hiện kết quả đã có.
-
-## 5.7.8 Đánh giá chất lượng mô hình {#part-5-7-8}
-
-Với một lớp, đếm số pixel dự đoán đúng (TP), số pixel bị gán nhầm vào lớp đó (FP) và số pixel thuộc lớp trong nhãn chuẩn nhưng bị bỏ sót (FN). Ví dụ có 80 TP, 10 FP và 20 FN, precision là 80/90, recall là 80/100 và IoU là 80/110. Tính IoU từng lớp rồi lấy trung bình các lớp hợp lệ theo quy trình đánh giá để có mIoU.
-
-Thẻ mô hình E1 ghi mIoU trên tập validation là **0,831145** và trên tập `test_min3` trước đó là **0,769658**. Việc chọn mô hình dựa vào validation. Các kết quả này có trước quy trình kết hợp hiệu chỉnh xác suất và rà soát. Chưa có phép đo độc lập về mức cải thiện nhờ sửa tay.
-
-E1 lấy trung bình 10% giá trị entropy chuẩn hóa chưa hiệu chỉnh cao nhất, kể cả phần đệm. Từ ngưỡng xấp xỉ 0,523 trở lên, ảnh được gắn cờ rà soát. Bản đồ hiệu chỉnh dùng nhiệt độ khoảng 2,135. Hướng đánh giá tiếp theo là đối chiếu cả ảnh có cờ lẫn không có cờ với nhãn độc lập, nhất là địa hình hiếm và vùng bóng đổ. Kiểm tra quyền sử dụng dữ liệu trước khi chia sẻ ảnh.
+Siêu dữ liệu tách thời gian nạp mô hình (`model_load_seconds`) khỏi thời gian chuẩn bị ảnh, dự đoán và hậu xử lý (`single_warm_forward_and_postprocess_seconds`). Hai trường này không bao gồm thời gian tải ảnh lên, cấp tài nguyên, truy vấn trạng thái hoặc tải kết quả về. Các mốc hiện có chưa đủ để xác định tổng thời gian chờ trên trình duyệt hay kết luận AWS nhanh hơn Local.
 
 **Tài liệu nền E1.72**
 

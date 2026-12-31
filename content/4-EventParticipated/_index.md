@@ -6,46 +6,10 @@ chapter: false
 pre: " <b> 4. </b> "
 ---
 
-During my internship, I participated in **three events** covering AWS, AI and cloud operations.
+I attended three sessions at Bitexco Financial Tower in Ho Chi Minh City during my internship. Each gave me a question to consider while working on MarsTriage AI.
 
-### [Event 1](4.1-Event1/)
-
-&emsp;**Event Name:** First Cloud AI Journey Meetup
-
-&emsp;**Date & Time:** 09:00–12:00, October 24, 2026
-
-&emsp;**Location:** 26th Floor, Bitexco Financial Tower, Ho Chi Minh City
-
-&emsp;**Role:** Attendee
-
-&emsp;**Content:** Five talks on Vietnamese voice AI, cross-account resource sharing, cloud security, AgentCore and Kiro Crew.
-
-&emsp;**Lessons Learned:** Learned how latency, access control and AI agent governance affect real-world systems.
-
-### [Event 2](4.2-Event2/)
-
-&emsp;**Event Name:** Cloud Ops: Enterprise in Action
-
-&emsp;**Date & Time:** 09:00, December 12, 2026
-
-&emsp;**Location:** 26th Floor, Bitexco Financial Tower, Ho Chi Minh City
-
-&emsp;**Role:** Attendee
-
-&emsp;**Content:** Practical approaches to secure releases, cloud networking and operational resilience.
-
-&emsp;**Lessons Learned:** Plan for failure and make operational controls part of the release process.
-
-### [Event 3](4.3-Event3/)
-
-&emsp;**Event Name:** The Software Factory: What It Means for the Next Generation
-
-&emsp;**Date & Time:** 09:00–12:00, December 19, 2026
-
-&emsp;**Location:** AWS Office, Bitexco Financial Tower, Ho Chi Minh City
-
-&emsp;**Role:** Attendee
-
-&emsp;**Content:** DurrowJones and AWS FCAJ shared how AI coding agents and software factory practices can support production software development.
-
-&emsp;**Lessons Learned:** Balance development speed with verification, quality and governance.
+| Date | Session | Question for the project |
+|---|---|---|
+| 21 October 2026 | [First Cloud AI Journey Meetup](4.1-event1/) | How long does a user wait for a response? |
+| 12 December 2026 | [Cloud Ops: Enterprise in Action](4.2-event2/) | If a job stops halfway through, where should recovery begin? |
+| 19 December 2026 | [The Software Factory: What It Means for the Next Generation](4.3-event3/) | What evidence would convince me to accept an AI-generated change? |

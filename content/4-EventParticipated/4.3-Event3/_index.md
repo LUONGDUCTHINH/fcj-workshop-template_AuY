@@ -8,31 +8,21 @@ pre: " <b> 4.3. </b> "
 
 # The Software Factory: What It Means for the Next Generation
 
-### Event Objective
+**19 December 2026 · 09:00–12:00 · AWS office, Bitexco Financial Tower, Ho Chi Minh City**
 
-On December 19, 2026, DurrowJones and AWS FCAJ held a three-hour workshop at the AWS office in Bitexco Financial Tower. The event explored how AI coding agents are changing the practice of software engineering.
+### Following a change from request to release
 
-### Speakers
+At a workshop hosted by DurrowJones and AWS FCAJ, DurrowJones CEO Anurag (Anu) Chawla and AI Engineering Lead Nguyen Hoai Nhan introduced the *software factory* model. I found it easiest to follow by tracing one small change through the development process.
 
-- **Anurag (Anu) Chawla** – CEO, DurrowJones.
-- **Nguyen Hoai Nhan** – AI Engineering Lead, DurrowJones.
+1. **Define the task.** The engineer describes the expected behavior, selects relevant code and sets boundaries for the agent.
+2. **Coordinate the work.** When several agents collaborate, each handoff should include the result and the assumptions behind it.
+3. **Verify the change.** A reviewer checks the diff, examines test results and considers the maintenance cost before approving a release.
+4. **Follow up.** Feedback after deployment can expose cases the test suite missed.
 
-### Key Highlights
+### An acceptance test for MarsTriage AI
 
-- **Beyond code generation:** move from isolated AI-assisted coding tasks toward coordinated development workflows.
-- **Software factory:** use agent orchestration and context management alongside tests, deployment safeguards and feedback.
-- **Autonomous development:** examine how far automation can go without sacrificing reliability or maintainability.
-- **Future engineering skills:** strengthen systems thinking, technical judgment and responsibility for the system.
-- **Industry perspective:** consider architectural decisions, accumulated technical debt and the limits of AI.
+Suppose I ask an agent to change how the dashboard displays an image job. I would give it two cases. While the worker is running, the user should see that results are pending. If the worker stops before writing all the files, the dashboard should avoid reporting the job as complete.
 
-### Key Takeaways
+Writing those cases forces me to understand the relationship between the worker, storage and the dashboard. That is the skill I want to keep developing as I use AI to write code.
 
-Speed alone is not a useful measure of AI-assisted engineering. A verification-first workflow helps teams review generated changes, test behavior and retain human oversight before release.
-
-### Event Experience
-
-The session offered a realistic view of AI-assisted production development. For future MARSTRIAGE-AI changes, I would use coding agents to assist implementation while keeping requirements, tests and review as explicit gates.
-
-### Event Photos
-
-![Photo from the event 3](../../images/4-EventParticipated/event-3.png)
+![The Software Factory workshop](../../images/4-EventParticipated/event-3.png)

@@ -1,94 +1,78 @@
 ---
-title: "System Integration and Testing"
+title: "Integration tests and result review"
 weight: 7
 chapter: false
 pre: " <b> 5.7. </b> "
 ---
 
-**Jump to section** [5.7.1](#part-5-7-1) · [5.7.2](#part-5-7-2) · [5.7.3](#part-5-7-3) · [5.7.4](#part-5-7-4) · [5.7.5](#part-5-7-5) · [5.7.6](#part-5-7-6) · [5.7.7](#part-5-7-7) · [5.7.8](#part-5-7-8)
+The archived E1.73 job in Sydney produced a ZIP containing all 13 expected files. Their checksums matched the completion manifest. This establishes that the recorded result arrived intact. The accuracy of the terrain boundaries and the release of the execution slot require different evidence.
 
-## 5.7.1 Set up a reproducible comparison {#part-5-7-1}
+[Local](#part-5-7-1) · [AWS On-demand](#part-5-7-2) · [Corrections](#part-5-7-3) · [Archive](#part-5-7-4) · [Timing](#part-5-7-5)
 
-Use one source image and one reviewer. Before selecting a mode, record the file hash, original dimensions, application revision, model version and time zone. Name the runs L1 and C1 for Local and Cloud. Keep the original file unchanged so that a different crop, conversion or orientation can be identified later.
+## 5.7.1 Local image processing {#part-5-7-1}
 
-The input panel answers “what did we send?” The progress area shows which operation the client is waiting for. The viewer compares layers, and the review controls record human decisions. A saved demonstration can illustrate these controls but cannot establish the behavior of a live service.
+The Local client accepts JPEG and PNG images up to 10 MiB, with neither dimension exceeding 4,096 pixels. The example shows the center crop before CPU inference. An equal file name would not establish that the AWS worker processed an identical crop.
 
-## 5.7.2 Run the Local control {#part-5-7-2}
+![Local mode before image selection](../../images/5-Workshop/demo/frame-9.jpg)
 
-1. In **Local** from 5.2, load a JPEG or PNG up to 10 MiB and 4096 pixels per side. Inspect the center crop and select **Phân tích AI** (Analyze).
-2. Try a text file. The interface should reject or prevent selection. Return to a valid image.
+*Figure 5.7.1. The Local dashboard accepts an image from the workstation.*
 
-#### Local CPU walkthrough
+![Square preview of Mars.jpg in Local mode](../../images/5-Workshop/demo/frame-6.jpg)
 
-![Select Local and click “Chọn ảnh trên máy” (Choose an image), or drag the image into the upload area.](../../images/5-Workshop/demo/frame-9.jpg)
+*Figure 5.7.2. The preview identifies the input as Mars.jpg, 1024 × 1024 pixels.*
 
-*Figure 5.7.1 — Select Local and click “Chọn ảnh trên máy” (Choose an image), or drag the image into the upload area.*
+![Local analysis with the progress indicator active](../../images/5-Workshop/demo/frame-7.jpg)
 
-![Preview the 1024 × 1024 Mars.jpg input before analysis.](../../images/5-Workshop/demo/frame-6.jpg)
+*Figure 5.7.3. The button displays “Đang phân tích” (Analyzing) while SegFormer-B0 runs on the CPU.*
 
-*Figure 5.7.2 — Preview the 1024 × 1024 Mars.jpg input before analysis.*
+A matched comparison of Local (L1) and AWS (C1) depends on identical source bytes, crop, model weights and application revision. A point inside a uniform region and a point on a rock boundary serve different purposes: the first reveals a broad class mismatch, while the second reveals a small shift in alignment. The available screenshots do not document a matched pair.
 
-![The button displays “Đang phân tích” (Analyzing) while SegFormer-B0 runs on the CPU.](../../images/5-Workshop/demo/frame-7.jpg)
+## 5.7.2 AWS On-demand submission {#part-5-7-2}
 
-*Figure 5.7.3 — The button displays “Đang phân tích” (Analyzing) while SegFormer-B0 runs on the CPU.*
+The E1.73 record covers one accepted image. Cognito authenticated the reviewer, the browser uploaded the file to S3 and the API admitted the job. The shared quota counted that admission regardless of the eventual result.
 
-When the result appears, keep the original mask. Choose one region inside a broad, uniform surface and a second region crossing a boundary. Record their positions on the resized image. These become the same two inspection points for the cloud run.
+![AWS On-demand dashboard before sign-in](../../images/5-Workshop/demo/frame-5.jpg)
 
-## 5.7.3 Run one AWS On-demand request {#part-5-7-3}
+*Figure 5.7.4. The cloud dashboard uses Amazon Cognito for sign-in.*
 
-1. Select **AWS Cloud · On-demand**, sign in with Cognito and verify the preview.
-2. Click **Phân tích AI** once and keep the tab open. If busy, wait for the previous job to finish. When 13/13 appears, download the ZIP and record the job ID privately.
+![Cognito login form with credentials obscured](../../images/5-Workshop/demo/cognito.jpg)
 
-**E1.73 On-demand** processes one image per request and one job at a time. The environment shares ten admissions per day, resetting at midnight in Vietnam (UTC+7). Admission after S3 validation consumes a slot in the daily quota even if inference later fails.
+*Figure 5.7.5. The Cognito sign-in screen with account details hidden.*
 
-#### AWS sign-in and job tracking
+![Image preview and masked job ID on the AWS dashboard](../../images/5-Workshop/demo/aws-job.jpg)
 
-![In the AWS Cloud session, choose “Đăng nhập AWS Cognito” to sign in.](../../images/5-Workshop/demo/frame-5.jpg)
+*Figure 5.7.6. The dashboard tracks the submitted image by job ID, hidden here for privacy.*
 
-*Figure 5.7.4 — In the AWS Cloud session, choose “Đăng nhập AWS Cognito” to sign in.*
+The browser polls approximately every five seconds for up to 840 seconds. When this period ends, the browser stops polling, but the server may already have a result for the same job. A browser timeout alone does not establish a worker failure.
 
-![Cognito sign-in form with account details redacted.](../../images/5-Workshop/demo/cognito.jpg)
+## 5.7.3 Prediction quality and manual corrections {#part-5-7-3}
 
-*Figure 5.7.5 — Cognito sign-in form with account details redacted.*
+A rock and its shadow illustrate the difference between class confidence and a correct boundary. The overlay places the predicted contour against the photograph. The underlying arrays describe how much probability the model assigned to competing classes at each pixel.
 
-![After submitting the image, keep the tab open to track progress. The job ID is hidden.](../../images/5-Workshop/demo/aws-job.jpg)
-
-*Figure 5.7.6 — After submitting the image, keep the tab open to track progress. The job ID is hidden.*
-
-The client checks progress about every five seconds after the first read. Its observation window can last up to 840 seconds. A browser timeout tells you that observation ended. Check the job record and task state independently. A fresh submission could consume an additional daily admission.
-
-## 5.7.4 Interpret the layers {#part-5-7-4}
-
-| File or layer | Question to answer |
+| File or layer | Contribution to the review |
 |---|---|
-| `input_resized.png` | Do the two runs show the same landmarks and padding? Align them before comparing pixels. |
-| `mask_ids.png` | Which class did the model assign? Read integer IDs to count pixels. |
-| `mask_color.png` and `overlay.png` | Does the predicted contour follow an actual edge or a shadow? Change opacity to inspect both layers. |
-| `confidence.npy` | How much calibrated probability belongs to the leading class? |
-| `entropy.npy` and `calibrated_entropy.npy` | Where are class probabilities spread out? Compare the maps before and after temperature scaling. |
-| `terrain_concern.npy` | How do configured terrain weights and calibrated uncertainty combine? This illustrative layer cannot certify a safe route. |
+| `input_resized.png` | Reference frame for landmarks and padding. |
+| `mask_ids.png` | Integer terrain labels used for pixel counts. |
+| `mask_color.png` and `overlay.png` | Predicted boundaries in relation to the original scene. |
+| `confidence.npy` | Calibrated probability of the leading class. |
+| `entropy.npy` and `calibrated_entropy.npy` | Uncertainty before and after temperature scaling. |
+| `terrain_concern.npy` | Terrain weights combined with calibrated uncertainty. This score does not certify a safe route. |
 
-Adjust overlay opacity and choose a difficult boundary. Compare it with confidence and entropy maps.
+![AWS result viewer with 13 verified files](../../images/5-Workshop/demo/aws-mask.jpg)
 
-#### Compare AWS and Local results
+*Figure 5.7.7. The AWS viewer reports 13 of 13 files and displays the segmentation overlay.*
 
-![The AWS viewer confirms 13/13 files. Select “Phân đoạn” (Segmentation) to compare the mask with the original.](../../images/5-Workshop/demo/aws-mask.jpg)
+![Comparison slider between the photograph and the terrain concern map](../../images/5-Workshop/demo/frame-3.jpg)
 
-*Figure 5.7.7 — The AWS viewer confirms 13/13 files. Select “Phân đoạn” (Segmentation) to compare the mask with the original.*
+*Figure 5.7.8. The divider separates the original image from the AWS terrain concern layer.*
 
-![In AWS, drag the divider on the “Mức lưu ý” (Terrain concern) layer to compare rocky areas with the original.](../../images/5-Workshop/demo/frame-3.jpg)
+![Local review panel beside the terrain concern map](../../images/5-Workshop/demo/frame-8.jpg)
 
-*Figure 5.7.8 — In AWS, drag the divider on the “Mức lưu ý” (Terrain concern) layer to compare rocky areas with the original.*
+*Figure 5.7.9. Local mode includes the terrain concern layer and a separate review panel for corrections.*
 
-![In Local, inspect the terrain concern layer, then open “Đánh giá” (Review) to start editing.](../../images/5-Workshop/demo/frame-8.jpg)
+**Uncertainty.** Two pixels can share the same leading probability but differ in entropy. For example, `[0.50, 0.50, 0, 0]` gives normalized entropy of 0.50, while `[0.50, 0.25, 0.25, 0]` gives 0.75. The second pixel has three plausible classes rather than two.
 
-*Figure 5.7.9 — In Local, inspect the terrain concern layer, then open “Đánh giá” (Review) to start editing.*
-
-A pixel with probabilities [0.50, 0.50, 0, 0] has normalized entropy 0.5. A pixel with [0.50, 0.25, 0.25, 0] has entropy 0.75. Both have the same leading probability. Inspect which other classes compete before interpreting a bright entropy region.
-
-### Lab · Recompute the review score
-
-From the extracted archive directory, load the raw entropy array. The 256 × 256 frame contains 65,536 values. Rounding 10% up gives 6,554 pixels. The calculation below preserves padding and uses the threshold from the E1 configuration.
+E1 averages the highest 10% of raw entropy values, including the padded area. Rounding up gives 6,554 of 65,536 pixels. The calculation below corresponds to `uncertainty_top10_mean_entropy` in `result.json`. A score at or above the configured threshold flags an image for review. It does not measure the percentage of incorrect pixels.
 
 ```python
 import math
@@ -102,15 +86,7 @@ score = np.sort(h.ravel())[-k:].mean(dtype=np.float64)
 print(k, score, score >= 0.5229944672944172)
 ```
 
-Compare the score with `uncertainty_top10_mean_entropy` in `result.json`. Small differences can arise from numeric precision. A large difference warrants checking whether you used the calibrated array, a PNG preview or an archive from a different run. Review the original value near the threshold before interpreting a flag change.
-
-## 5.7.5 Record a human correction {#part-5-7-5}
-
-In Local mode, select the correct class, edit a small region and confirm. Export both masks and history before reloading. Verify only the edited region changed.
-
-Write one short reason for the change, such as “the boundary follows a shadow across the rock”. If the evidence is ambiguous, keep the prediction and record the disagreement. A reviewer correction is a candidate label until independently checked. Store it outside the original 13-file archive.
-
-The following optional Local check assumes two aligned, single-channel class-ID images. It fails if a changed pixel falls outside the rectangle you recorded. Set the rectangle to your actual edit before running.
+**Manual corrections.** Local supports separate exports of the original prediction, revised mask and edit history. A reviewer might move a boundary from the edge of a shadow to the edge of a rock. The example below compares `mask_ids.png` with `corrected_ids.png` and tests whether changes stayed inside a rectangle. It cannot tell whether the new labels are correct. The archive contains no paired masks documenting a completed edit.
 
 ```python
 from PIL import Image
@@ -120,6 +96,8 @@ before = np.asarray(Image.open("mask_ids.png"))
 after = np.asarray(Image.open("corrected_ids.png"))
 assert before.ndim == 2 and before.shape == after.shape
 x0, y0, x1, y1 = 40, 60, 80, 90
+assert 0 <= x0 < x1 <= before.shape[1]
+assert 0 <= y0 < y1 <= before.shape[0]
 changed = before != after
 outside = changed.copy()
 outside[y0:y1, x0:x1] = False
@@ -127,43 +105,34 @@ assert changed.any() and not outside.any()
 print(int(changed.sum()))
 ```
 
-## 5.7.6 Test cases and evidence {#part-5-7-6}
+**Model evaluation.** Intersection over Union (IoU) measures the overlap between a predicted class and an independently labeled region. For example, 80 correct, 10 extra and 20 missed pixels give an IoU of 80 / 110 ≈ 0.727. The E1 model card reports mean IoU of **0.831145** on the validation set used for model selection and **0.769658** on the earlier `test_min3` set. These figures describe the model datasets, not this photograph or the effect of manual edits.
 
-The table separates archived observations from exercises to run. Use a mock environment for quota and failure scenarios. Keep a timestamp and evidence reference for each result.
+## 5.7.4 Test coverage and archive integrity {#part-5-7-4}
 
-| ID | Input and action | Expected | Actual evidence | Status |
+The records support four of the ten cases. Five lack an execution record. The remaining case concerns the final ECS task and slot state, which the cluster summary alone cannot confirm.
+
+| ID | Scenario | Expected behavior | Available evidence | Status |
 |---|---|---|---|---|
-| TC01 | Choose a valid JPEG in Local. | Preview matches the file. | Screenshot shows Mars.jpg at 1024 × 1024. | Observed |
-| TC02 | Select a text file. | No inference starts. | No recorded test. | Pending |
-| TC03 | Select an image larger than 10 MiB. | Block the upload. | Client limit documented. | Pending |
-| TC04 | Submit the E1.73 image once. | Job reaches SUCCEEDED. | Worker success log. | Observed |
-| TC05 | Read a job without signing in. | Reject access without data. | No recorded response. | Pending |
-| TC06 | Simulate ten admissions and request one more. | 429, no new task. | Policy in source. | Pending |
-| TC07 | Edit a bounded region. | Only that region changes. | Pixel comparison needed. | Pending |
-| TC08 | Download the AWS results. | ZIP opens with 13 distinct files. | E1.73 archive inventory. | Observed |
-| TC09 | Match task ARN after completion. | STOPPED and FINISHED. | Idle cluster alone is insufficient. | Verify |
-| TC10 | Compare the archived checksums. | All 13 match. | E1.73 recorded 13/13. | Observed |
+| TC01 | Valid local JPEG | Matching preview | Mars.jpg, 1024 × 1024 | Observed |
+| TC02 | Text file | No inference | No test record | Pending |
+| TC03 | Image over 10 MiB | Upload blocked | Client limit only | Pending |
+| TC04 | Single E1.73 submission | `SUCCEEDED` | Worker success log | Observed |
+| TC05 | Unauthenticated read | No job data returned | No recorded response | Pending |
+| TC06 | Eleventh admission | HTTP 429, no task | Policy in source only | Pending |
+| TC07 | Bounded edit | No changes outside the edit | No paired masks | Pending |
+| TC08 | Result archive | 13 distinct files | ZIP inventory | Observed |
+| TC09 | Task shutdown | `STOPPED` and `FINISHED` | Matching task and slot records missing | Unconfirmed |
+| TC10 | Archive checksums | All files match | E1.73: 13/13 | Observed |
 
-Check the AWS set below for four input and segmentation images, four NumPy arrays, four previews and one JSON file. Manual edits are exported separately.
+The Sydney run on **30 December 2026** produced four image files, four NumPy arrays, four preview images and one JSON file. All 13 checksums matched `completed.json`. The manifest itself stayed in S3, outside the downloaded set.
 
-#### Verify the E1.73 On-demand archive
-
-On 30 December 2026, the **E1.73 On-demand** job in Sydney reached `SUCCEEDED`. All 13 files in `E1.73-results.zip` matched the SHA-256 digests in `completed.json`. Screenshots illustrate the workflow. Compare the digests below only with the archived run, even when a new job uses the same image.
-
-If supplied with the original ZIP, save this as `verify.py` beside it and run `python3 verify.py`. Compare each line with the E1.73 list. Stop verification on any missing file or digest mismatch.
+The verification code below reads the saved ZIP directly and rejects missing, unexpected or duplicate names before comparing SHA-256 digests. The embedded hashes apply only to this archive. Each new prediction produces its own manifest.
 
 ```python
 from hashlib import sha256
 from zipfile import ZipFile
-with ZipFile("E1.73-results.zip") as archive:
-    names = sorted(archive.namelist())
-    if len(names) != 13 or len(set(names)) != 13:
-        raise SystemExit("Unexpected file list")
-    for name in names:
-        print(name, sha256(archive.read(name)).hexdigest())
-```
 
-```text
+expected = dict(line.split() for line in """
 calibrated_entropy.npy 5f295cd1cc6da37f2af90d6e3573174773ce4fbe591e11a2f20d14204cc7427a
 calibrated_entropy_preview.png e90c712e666444c641315063c8cb776a6f78f5982cb8d6af3b19c57ba6228532
 confidence.npy 06a2fb0d2b9fa502e6604fe939ba75244f98cff0e0a6bf0f93d8d73186eead46
@@ -177,11 +146,21 @@ overlay.png 2c6396b1dd3a277ff9dad3475fe8bc1b209f0862efe5baa3eb6ef89afa521787
 result.json fd09a391e4457397f8142f72b0f02a49e3159a93ff7da39c98f44f027d891ea6
 terrain_concern.npy 5f8fff858b08c3b2661945845da3b50b3f5e3bec058f653773852a1c040e2127
 terrain_concern_preview.png 6e7bf0a59017732b2a7bcf164459a4470e9e24474752960aee50ecd33921737f
+""".strip().splitlines())
+
+with ZipFile("E1.73-results.zip") as archive:
+    names = archive.namelist()
+    if len(names) != len(expected) or set(names) != set(expected):
+        raise SystemExit("Unexpected or duplicate file names")
+    for name, digest in expected.items():
+        if sha256(archive.read(name)).hexdigest() != digest:
+            raise SystemExit(f"Checksum mismatch: {name}")
+print("Verified all 13 files")
 ```
 
-## 5.7.7 Separate latency measurements {#part-5-7-7}
+## 5.7.5 Task duration and reviewer wait time {#part-5-7-5}
 
-Use the query in 5.6 to match the job ID and timestamps with DynamoDB. E1.72 was an earlier run with a different ID. Results may appear before Fargate stops. The dispatcher marks the execution slot `FINISHED` only after confirming that the matching ECS task is `STOPPED`.
+The earlier **E1.72** task spent more time starting than running. The ECS timestamps below describe one task. The [E1.73 worker interval](../5.6-configure-cloudwatch/#part-5-6-3) comes from a different run, so adding the two measurements would give a misleading total.
 
 | Interval | Calculation | Interpretation |
 |---|---|---|
@@ -190,21 +169,7 @@ Use the query in 5.6 to match the job ID and timestamps with DynamoDB. E1.72 was
 | Task lifetime | `stoppedAt − createdAt` | E1.72 measured 72.946 s in total. |
 | User wait | Verified result time minus click time. | Includes upload, admission, polling and retrieval. |
 
-For a fair Local versus AWS comparison, record the same start and end events, image hash and model revision. Separate the first run from later runs and record hardware and sample count. The E1.73 log excerpt in 5.6 uses different boundaries from E1.72. It cannot support a speedup claim.
-
-### Compare model time with user wait
-
-Inspect the fields `model_load_seconds` and `single_warm_forward_and_postprocess_seconds` in the result metadata when available. The former describes initialization. In `predict.py` the latter starts before image preparation and ends after the prediction maps are computed. It excludes the browser's upload and the final archive download. Label these intervals explicitly when preparing a performance table.
-
-If the model interval is similar on two runs but the user waits longer on one, inspect the timeline from submission to task start. Then compare the gap between worker success and the next successful browser poll. These two checks distinguish startup delay from delayed observation of a result that already exists.
-
-## 5.7.8 Measure model quality {#part-5-7-8}
-
-For one class, count correctly predicted pixels (TP), pixels incorrectly assigned to that class (FP) and missed reference pixels (FN). For example, with 80 TP, 10 FP and 20 FN, precision is 80/90, recall is 80/100 and IoU is 80/110. Compute IoU per class and average the valid classes according to the evaluation protocol to obtain mIoU.
-
-The E1 model card reports validation mIoU **0.831145** and earlier `test_min3` mIoU **0.769658**. Model selection used validation. These results predate the combined calibration and review workflow. No independent accuracy improvement from manual corrections is established.
-
-E1 averages the highest 10% of normalized raw entropy values including padding. A score at or above about 0.523 triggers review. The calibrated map uses a temperature near 2.135. A useful next study would compare flagged and unflagged scenes against independent labels, especially for rare terrain and shadows. Check dataset permissions before sharing images.
+The metadata separates model loading (`model_load_seconds`) from preparation, prediction and postprocessing (`single_warm_forward_and_postprocess_seconds`). Neither field covers upload, task provisioning, polling or download. The recorded timestamps do not establish the total browser wait or a speed advantage over Local.
 
 **E1.72 background references**
 

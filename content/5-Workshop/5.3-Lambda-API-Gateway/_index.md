@@ -1,34 +1,26 @@
 ---
-title: "Deploy the Backend with AWS Lambda and API Gateway"
+title: "Authentication and job management"
 weight: 3
 chapter: false
 pre: " <b> 5.3. </b> "
 aliases: ["/5-workshop/5.3-deploy-backend-ec2/"]
 ---
 
-**Jump to section** [5.3.1](#part-5-3-1) · [5.3.2](#part-5-3-2) · [5.3.3](#part-5-3-3) · [5.3.4](#part-5-3-4) · [5.3.5](#part-5-3-5) · [5.3.6](#part-5-3-6)
+In MarsTriage AI, uploading a photograph and accepting it for inference are separate events. The API creates a job first. Only a verified upload can reserve the worker and count toward the daily limit.
 
-## 5.3.1 What should stay in the HTTP request? {#part-5-3-1}
+[Sign-in and Lambda](#part-5-3-1) · [HTTP requests](#part-5-3-2) · [Job records](#part-5-3-3)
 
-Imagine a user submitting a 6 MiB image and refreshing the page while the model starts. Keeping the connection open couples the user experience to container startup. Instead, the API returns an identifier. Each later read retrieves the latest saved state. The file travels directly to S3, so the Lambda invocation handling the request does not have to relay every pixel.
+## 5.3.1 Identity and Lambda functions {#part-5-3-1}
 
-API Gateway matches a method and path, verifies a token and invokes Lambda. Lambda executes the selected handler. An EC2 web server could implement the same contract, but the team would manage its runtime, capacity and updates between requests. E1 delegates those duties for the API while retaining control of the inference image.
+Amazon Cognito handles sign-in through OAuth 2.0 with PKCE. The browser keeps the token in memory. Cognito redirects the reviewer to a registered callback URL that includes the application’s host, port and path.
 
-## 5.3.2 Cognito and the owner check {#part-5-3-2}
+![Cognito sign-in, token validation and job ownership checks](../../images/5-Workshop/guides/03-en.webp)
 
-![Authentication and API](../../images/5-Workshop/guides/03-en.svg)
+*Figure 5.3.1. Cognito identifies the reviewer. API Gateway validates the token before the request reaches Lambda.*
 
-*Figure 3. A valid token still needs an owner check. Red marks denial. The signed URL applies to the upload only.*
+API Gateway checks the JWT issuer and audience. The Review API then checks whether the caller has access to the job. A valid token alone does not give one reviewer access to another reviewer’s results.
 
-1. In Cognito, locate the **User Pool** for this environment. It identifies the user directory and token issuer. Open the **App Client** used by the browser and compare its callback URL with the actual origin, port and path. A different port can interrupt the return from sign-in.
-2. With PKCE the browser creates a verifier, sends a derived challenge and later presents the verifier when exchanging the authorization code. The application keeps tokens in memory. Use the interface to sign in and keep the tab open during the exercise.
-3. Compare the JWT authorizer's issuer and audience with the pool and client. The application then checks the authenticated owner against the configured digest. A valid account can still receive `403`. Knowing an ID alone grants no access to its results.
-
-## 5.3.3 Deploy and verify the three handlers {#part-5-3-3}
-
-1. In Lambda, filter by `marstriage-ai-e1-dev-`. Identify the API (`review-api`), dispatcher (`dispatcher`) and observer (`deadline`).
-2. In `lambda.tf`, compare each ZIP, digest, role and function configuration with the approved release. Locate the job and review tables in the DynamoDB configuration.
-3. Repeat the checks in 5.2 after any configuration change. The operator reviews the E1 Terraform plan before deployment. Stop if the plan replaces data tables or affects E0.
+Three functions share the backend work. The base configuration in `lambda.tf` and the activation settings in `activation/main.tf` together determine the active timeout and concurrency. The E1.73 packaging script associates each handler with its release package and digest.
 
 | Function | Configuration to compare | Evidence after execution |
 |---|---|---|
@@ -36,13 +28,7 @@ API Gateway matches a method and path, verifies a token and invokes Lambda. Lamb
 | Dispatcher | 256 MiB, 900 s in active E1.73. Sends the ID and starts the task. | A matching ECS task and a final control phase. |
 | Deadline | 128 MiB, 180 s per invocation. Checks the execution independently on a schedule. | A heartbeat tied to the current reservation. |
 
-Read `lambda.tf` together with `activation/main.tf`. The base configuration alone can show a different timeout or concurrency. Compare the handler names and package digests produced by `ondemand/package.py`, then review changes to execution roles, environment variables and concurrency. Have the operator deploy the reviewed configuration. Confirm the live values under **Configuration** before accepting a request.
-
-The API can invoke the dispatcher without holding permission to run ECS itself. The dispatcher needs the dedicated task definition, cluster and permitted roles. Keep these boundaries when investigating a denial. Check which function produced the error before changing a policy.
-
-### Lab · Compare a release without invoking it
-
-The command below reads selected fields only. Compare each row with the previous table. If the dispatcher shows 60 seconds, check whether you are looking at the inactive base configuration. Verify the activation state before attempting an image submission.
+The following read-only query lists the deployed handler, memory allocation and timeout. It distinguishes the live configuration from the defaults in the source files.
 
 ```sh
 for suffix in review-api dispatcher deadline; do
@@ -54,13 +40,9 @@ for suffix in review-api dispatcher deadline; do
 done
 ```
 
-Read `services/research_v1/ondemand/package.py` before interpreting package digests. It validates the original ZIPs and appends the appropriate demand module. Updating a Python file in a checkout does not change a running function. The release must contain the updated module and select its handler. If the source looks correct but a request returns HOLD, compare the deployed handler and activation settings first.
+## 5.3.2 API requests and responses {#part-5-3-2}
 
-## 5.3.4 Configure the HTTP API and trace a submission {#part-5-3-4}
-
-1. Open `integration/web.tf`. Locate the HTTP API, Lambda integration and JWT authorizer. Match issuer and audience to Cognito and check CORS against the frontend origin.
-2. Locate the four On-demand routes below in the API configuration. Review routes belong to a separate part of the E1 design.
-3. Sign in with Cognito PKCE. On submission, the browser generates a fresh ID starting with `e173`. Check the response for a temporary upload URL.
+The four E1.73 routes separate job creation, upload confirmation, status and retrieval. Returning an ID immediately lets the dashboard poll the same record without keeping an HTTP connection open during inference.
 
 ```text
 POST /web/jobs
@@ -69,39 +51,19 @@ GET  /web/jobs/{job_id}
 GET  /web/jobs/{job_id}/results
 ```
 
-Upload to S3 between the two POST requests. For authentication failures, check session validity and permissions before retrying. Keep tokens and signed URLs out of reports.
+![JWT authorizers attached to API Gateway routes](../../images/5-Workshop/api-authorization.png)
 
-![JWT-protected API routes](../../images/5-Workshop/api-authorization.png)
+*Figure 5.3.2. API Gateway uses a JWT authorizer to protect the job routes shown here.*
 
-| Step | What to inspect in the browser Network panel |
+| Request | Response or effect |
 |---|---|
-| Create | The response has `UPLOAD_PENDING`, a job ID and a temporary PUT instruction. No worker should be required yet. |
-| PUT to S3 | Check the destination key, MIME and byte count. The upload goes to a different host from the API. |
-| Complete | The API responds with `UPLOADED` and `input_version_id` after admission. |
-| Poll | Each response should identify the same job, checksum and version. A poll reads progress without creating new work. |
-| Results | After success, compare the returned file set with section 5.7. |
+| Create | `UPLOAD_PENDING`, a job ID and a temporary PUT URL. No task starts at this stage. |
+| PUT to S3 | The browser sends the bytes to the specified key on the S3 host. |
+| Complete | Admission returns `UPLOADED` and `input_version_id`. |
+| Status | Repeated reads refer to the same job and input version. |
+| Results | After success, the API provides access to the [result files](../5.7-system-integration-and-testing/#part-5-7-3). |
 
-In API Gateway, follow **Routes → Integration** for each method. Check the target Lambda and deployed stage. Compare the allowed origin with the exact browser origin. If the API calls work but the browser blocks the S3 PUT, inspect the bucket's CORS rules separately. Look at the OPTIONS response before diagnosing Lambda.
-
-## 5.3.5 DynamoDB and conditional updates {#part-5-3-5}
-
-![Job state and execution slot](../../images/5-Workshop/guides/04-en.svg)
-
-*Figure 4. The upper rows track the job. The last row tracks a separate slot, released only after a verified stop. A retry requires another eligible delivery.*
-
-In **Explore items**, select the jobs table and look up `job_id`, its partition key. Read `status`, `input_key`, `input_version_id` and `attempt_count` when present. A direct key lookup fits repeated status reads. Keep the review history separate so that modifying a label preserves the original inference.
-
-The control table uses `name`. Admission updates the pending job, reserves the single slot and increments the daily counter together. Suppose two browsers received signed URLs while the system was free. Both may upload, but the conditional transaction can grant only one active slot. The other browser must read the response before taking any further action.
-
-### What happens at midnight?
-
-Consider an upload URL issued at 23:59 in Vietnam. The browser finishes its PUT a few seconds later, but the transaction accepting the image runs at 00:01. The new calendar day receives the charge against its ten admissions. Use the time of admission when reconciling the counter. Neither sign-in time nor the last line in the container log determines that date.
-
-A second boundary occurs between the database transaction and asynchronous invocation. If the API loses confirmation at that point, the user may see an error after the counter has changed. Read the job by its existing ID and inspect the slot before deciding whether another request is appropriate.
-
-## 5.3.6 Inspect a response and diagnose errors {#part-5-3-6}
-
-The following example shows the shape of a request and the later completion response. The size, ID and abbreviated values are illustrative. Let the application compute the checksum from the actual file.
+The API and the S3 bucket have separate CORS policies. A successful job request does not establish that the browser can upload the file. The example below illustrates the two API exchanges on either side of the S3 transfer. It uses a sample ID and abbreviated values.
 
 ```http
 POST /web/jobs
@@ -118,15 +80,23 @@ HTTP/1.1 200 OK
 {"job_id":"e1730123456789abcdef0123456789ab","status":"UPLOADED","input_version_id":"…"}
 ```
 
-For a read-only test in Postman, reproduce the GET for your existing job using the configured OAuth session. Compare status and version with the browser. To check authentication separately, use an unauthenticated GET in the test environment. Expect a rejection without job data.
-
-| Response | Decision |
+| HTTP status | Interpretation in E1.73 |
 |---|---|
-| 400 | Check the ID format, `e173` followed by 28 lowercase hexadecimal characters. |
-| 401 / 403 | Check sign-in, then the owner and the host returning the denial. |
-| 409 | Distinguish invalid upload, duplicate submission and an occupied slot using the response message. |
-| 429 | Check the shared daily allowance and the admission date in UTC+7. |
-| 503 | Distinguish HOLD from unconfirmed dispatch. Check the existing job before attempting a new submission. |
+| 400 | Invalid request. A job ID consists of `e173` and 28 lowercase hexadecimal characters. |
+| 401 / 403 | Missing or invalid credentials, or access denied by the API or storage service. |
+| 409 | Upload conflict, duplicate submission or occupied slot, depending on the response body. |
+| 429 | Shared daily admission limit reached. |
+| 503 | HOLD mode or unconfirmed dispatch. An existing job may already have been admitted. |
+
+## 5.3.3 Job state and daily quota {#part-5-3-3}
+
+![Job transitions and the separate execution slot in DynamoDB](../../images/5-Workshop/guides/04-en.webp)
+
+*Figure 5.3.3. DynamoDB tracks the job and the shared execution slot separately. The job can succeed before the slot becomes available.*
+
+The jobs table uses `job_id` as its key. Fields such as `status`, `input_key`, `input_version_id` and `attempt_count` tie progress to a specific upload. The separate review history preserves the original prediction when a reviewer edits a label.
+
+The control table uses `name` as its key. A single DynamoDB transaction records the accepted version, reserves the slot and increments the quota. An upload that starts at 23:59 but is admitted at 00:01 belongs to the new day in Vietnam (UTC+7). A lost browser response does not reverse that transaction.
 
 **E1.72 background references**
 

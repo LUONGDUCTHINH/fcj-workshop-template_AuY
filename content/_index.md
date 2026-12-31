@@ -7,6 +7,7 @@ chapter: false
 
 # Internship Report
 
+{{< student-profile >}}
 **Student** · Lương Đức Thịnh
 
 **University** · Greenwich Việt Nam
@@ -19,6 +20,7 @@ chapter: false
 
 **Internship period** · 14 October – 31 December 2026
 
+{{< /student-profile >}}
 ## MarsTriage AI
 
 The project uses AI to identify terrain types in images of Mars. In the workshop, you can compare the original image with the segmentation mask, inspect areas where the model is uncertain and save corrections separately.

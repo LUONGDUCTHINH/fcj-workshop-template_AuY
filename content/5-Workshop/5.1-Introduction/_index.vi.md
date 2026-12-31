@@ -5,48 +5,11 @@ chapter: false
 pre: " <b> 5.1. </b> "
 ---
 
-Trong ảnh chụp bề mặt sao Hỏa, một vệt tối sát tảng đá có thể là bóng đổ hoặc một vùng đất khác màu. Nếu mô hình tô cả hai thành một khối, người rà soát sẽ phát hiện sai lệch bằng cách nào?
+## 5.1.1 Tổng quan môi trường AWS {#part-5-1-1}
 
-Trong Workshop này, bạn sẽ theo dõi **một ảnh địa hình qua toàn bộ quy trình MarsTriage AI**. Bạn sẽ xem cách mô hình phân vùng ảnh, cách AWS xử lý yêu cầu và cách kiểm tra kết quả trước khi chấp nhận hoặc sửa nhãn.
+MarsTriage AI phân chia ảnh do xe tự hành chụp trên Sao Hỏa thành bốn loại địa hình. Ở phiên bản AWS, người dùng chọn ảnh và xem kết quả trên trình duyệt. Một tác vụ Fargate chạy mô hình khi có yêu cầu. Mã công việc liên kết ảnh đầu vào với kết quả dự đoán, nhật ký xử lý và tệp nén đầu ra.
 
-## 5.1.1 Từ ảnh gốc đến bản đồ địa hình {#part-5-1-1}
-
-Một ảnh có thể chứa cả đất, đá nền, cát và đá lớn. Để biết mỗi loại nằm ở đâu, MarsTriage AI dùng **phân vùng ngữ nghĩa**. Mô hình SegFormer-B0 E1 dự đoán một trong bốn lớp cho từng điểm ảnh trên lưới 256 × 256. Khi gán màu cho các lớp và phủ lên ảnh gốc, ta có thể thấy đường biên nào bám theo địa hình và đường biên nào cần xem lại.
-
-![Đối chiếu mặt nạ màu với ảnh gốc](../../../images/5-Workshop/demo/aws-mask.jpg)
-
-*Hãy chọn một tảng đá có bóng đổ. Đối chiếu đường viền trên lớp màu với mép đá trong ảnh gốc. Mô hình đã dừng ở mép đá hay tô cả phần bóng?*
-
-## 5.1.2 Hai cách thực hành với cùng một ảnh {#part-5-1-2}
-
-- **Local** — Trên máy đã có mô hình, chạy suy luận bằng CPU, chỉnh một vùng nhỏ và xuất riêng mặt nạ gốc cùng bản hiệu chỉnh. Nếu chỉ có bản demo ngoại tuyến, bạn có thể xem ví dụ dựng sẵn.
-- **AWS On-demand** — Đăng nhập, gửi ảnh và theo dõi mã tác vụ cho đến khi nhận đủ 13 tệp. Dùng cùng mã này để tìm phiên bản ảnh trên S3, trạng thái trong DynamoDB và nhật ký của worker trên CloudWatch.
-
-Khi so sánh hai lượt, hãy kiểm tra vùng cắt và phần đệm trước. Nếu hai ảnh đầu vào lệch nhau, cùng một tọa độ có thể chỉ vào hai vùng địa hình khác nhau.
-
-## 5.1.3 Đọc dự đoán và độ bất định {#part-5-1-3}
-
-Mô hình học từ ảnh có nhãn của bộ dữ liệu AI4MARS. Khi xem kết quả, hãy đọc ba lớp thông tin cùng nhau.
-
-| Lớp kết quả | Câu hỏi cần trả lời |
-|---|---|
-| **Mask** | Mô hình chọn lớp nào? Mã 0 là đất, 1 là đá nền, 2 là cát và 3 là đá lớn. |
-| **Confidence** | Xác suất sau hiệu chỉnh của lớp được chọn cao đến đâu? |
-| **Entropy** | Xác suất tập trung vào một lớp hay phân tán giữa nhiều lớp? |
-
-Quay lại mép đá đã chọn. Nếu entropy cao dọc đường biên, hãy phóng to vùng đó. Sau đó kiểm tra cả một vùng có độ tin cậy cao để tìm lỗi mà mô hình không cảnh báo. Ghi lý do chỉnh sửa để người khác có thể kiểm tra lại quyết định của bạn.
-
-## 5.1.4 Kiến trúc AWS và đường đi của dữ liệu {#part-5-1-4}
-
-Đọc sơ đồ từ **Web browser** bên trái. Mũi tên xanh dương chỉ đường đi của ảnh và tệp kết quả. Mũi tên đen nối các bước xác thực, điều phối và cập nhật trạng thái. Đường nét đứt phía trên cho thấy cơ chế giám sát vẫn hoạt động độc lập với trình duyệt.
-
-![Chín bước xử lý ảnh trên AWS từ Cognito đến ECS Fargate và S3](../../../images/5-Workshop/guides/end-to-end-workflow.png)
-
-*Quy trình E1.73 trên AWS. S3 lưu ảnh và kết quả, SQS chuyển mã tác vụ, còn DynamoDB ghi trạng thái, lượt chạy đang được giữ và hạn mức ngày.*
-
-### Tổng quan môi trường AWS
-
-Môi trường phát triển E1 đặt tại **Asia Pacific (Sydney)** (`ap-southeast-2`). Khi tra cứu trong AWS Console, thêm tiền tố `marstriage-ai-e1-dev-` vào tên rút gọn của hàm Lambda, bảng DynamoDB, hàng đợi SQS, định nghĩa tác vụ ECS và vai trò IAM. Ví dụ, tên đầy đủ của Dispatcher là `marstriage-ai-e1-dev-dispatcher`.
+Môi trường E1.73 chạy tại **Châu Á Thái Bình Dương (Sydney)** (`ap-southeast-2`). Các tài nguyên của dự án dùng tiền tố `marstriage-ai-e1-dev-`. Hàm *Observer* trên sơ đồ kiến trúc có tên `deadline` trong AWS Lambda.
 
 | Tài nguyên AWS | Tên / Cấu hình | Vai trò trong hệ thống |
 |---|---|---|
@@ -64,46 +27,41 @@ Môi trường phát triển E1 đặt tại **Asia Pacific (Sydney)** (`ap-sout
 | **AWS IAM** | `worker-execution` · `worker-task` | Tách quyền tải ảnh container và ghi log khỏi quyền truy cập dữ liệu và hàng đợi. |
 | **Amazon CloudWatch Logs** | `/ecs/marstriage-ai-e1-dev/worker` | Lưu nhật ký worker trong 7 ngày để truy vết theo mã tác vụ. |
 
-## 5.1.5 Chín bước từ đăng nhập đến nhận kết quả {#part-5-1-5}
+## 5.1.2 Từ đăng nhập đến khi nhận kết quả {#part-5-1-2}
 
-### Bước 1–3 · Đăng nhập và tải ảnh
+Trình duyệt gửi yêu cầu đến API nhưng tải ảnh lên và nhận kết quả trực tiếp qua Amazon S3. Các mũi tên màu xanh biểu thị luồng truyền tệp. Đường nét đứt thể hiện cách hàm giám sát tiếp tục theo dõi tác vụ ngay cả khi người dùng đóng trình duyệt.
+
+![Sơ đồ xử lý trên AWS từ đăng nhập đến đánh giá ảnh](../../../images/5-Workshop/guides/end-to-end-workflow.png)
+
+*Hình 5.1.1. Trình duyệt tải tệp trực tiếp lên và xuống từ S3. API quản lý trạng thái tác vụ và quyền tải kết quả.*
 
 1. **Amazon Cognito** xác thực người dùng qua OAuth 2.0 với PKCE. Trình duyệt nhận token để gọi API.
 2. **API Gateway** xác minh JWT. Review API chạy trên Lambda kiểm tra quyền, tạo bản ghi tác vụ trong DynamoDB và trả URL tải lên có thời hạn.
 3. **Trình duyệt** gửi ảnh trực tiếp đến S3 qua URL được cấp. Sau khi xử lý xong, trình duyệt cũng tải kết quả từ S3 theo chiều ngược lại.
-
-### Bước 4–6 · Xác minh ảnh và xếp hàng
-
 4. **Review API** gọi `HeadObject` để kiểm tra phiên bản, kích thước, kiểu tệp, mã băm và mã hóa. Khi chấp nhận tác vụ, hệ thống chốt phiên bản ảnh, giữ lượt chạy và tăng bộ đếm ngày trong cùng một giao dịch DynamoDB.
 5. **Review API** gọi Dispatcher bất đồng bộ. Dispatcher kiểm tra lượt chạy và chờ tín hiệu giám sát khớp với tác vụ.
 6. **Dispatcher** gửi mã tác vụ vào SQS. Worker sẽ dùng mã này để tra phiên bản ảnh cần đọc.
+7. **Dispatcher** gọi `RunTask` của ECS để khởi chạy một tác vụ trên Fargate. Trong lúc container khởi động, mã tác vụ vẫn nằm trong SQS.
+8. **Worker** đọc thông điệp từ SQS và dùng phép cập nhật có điều kiện trong DynamoDB để nhận quyền xử lý. Nếu tác vụ đã thành công, worker bỏ qua bước suy luận.
+9. **Worker** đọc đúng phiên bản ảnh đã xác minh trên S3, chạy SegFormer-B0 rồi ghi 13 tệp kết quả và bản kê `completed.json` lên S3. Worker cập nhật trạng thái thành công trong DynamoDB trước khi xóa thông điệp khỏi SQS.
 
-### Bước 7–9 · Chạy mô hình và lưu kết quả
+Bảng điều khiển định kỳ lấy trạng thái từ API. Công việc có thể đã ở trạng thái `SUCCEEDED` khi container vẫn đang tắt. Dispatcher chỉ giải phóng lượt xử lý sau khi [tác vụ tương ứng đã dừng](../5.5-ecs-fargate/#part-5-5-4). Vì vậy, người dùng có thể xem được kết quả trước khi hệ thống sẵn sàng nhận ảnh tiếp theo.
 
-7. **Dispatcher** gọi `RunTask` để khởi chạy một tác vụ ECS trên Fargate.
-8. **Worker** chủ động nhận thông điệp từ SQS và kiểm tra quyền xử lý tác vụ trong DynamoDB để tránh chạy lại công việc đã hoàn tất.
-9. **Worker** đọc đúng phiên bản ảnh từ S3, chạy SegFormer-B0, ghi 13 tệp kết quả cùng bản kê `completed.json` và cập nhật trạng thái. Trình duyệt đọc tiến độ qua API rồi tải bộ kết quả ở bước 3.
+## 5.1.3 Phân vùng và đánh giá địa hình {#part-5-1-3}
 
-**Vì sao đã thấy kết quả mà hệ thống vẫn báo bận?** Worker có thể ghi `SUCCEEDED` trước khi container thoát. Dispatcher chỉ giải phóng lượt chạy sau khi xác nhận đúng tác vụ ECS đã `STOPPED`. Khi bật On-demand, EventBridge gọi Observer Lambda mỗi phút để theo dõi thời hạn độc lập.
+Nhóm sử dụng mô hình SegFormer-B0 đã học từ ảnh có nhãn của AI4MARS. Mô hình gán nhãn cho từng điểm ảnh trên lưới 256 × 256. Lớp phủ màu giúp nhận ra sai lệch nhỏ, đặc biệt ở mép đá.
 
-**E1.73 On-demand** xử lý một ảnh mỗi lượt và một tác vụ tại một thời điểm. Cả môi trường dùng chung 10 lượt mỗi ngày, đặt lại lúc 00:00 giờ Việt Nam. Hệ thống tính lượt khi chấp nhận ảnh sau bước xác minh trên S3, kể cả khi suy luận sau đó thất bại. Ngân sách 12 phút bắt đầu trước lệnh `RunTask`. Nếu tác vụ vẫn chạy ở giây thứ 630, hệ thống yêu cầu dừng để dành thời gian kết thúc. Cần kiểm tra thời điểm dừng thực tế.
+![Ảnh địa hình gốc bên cạnh mặt nạ phân vùng màu](../../../images/5-Workshop/demo/aws-mask.jpg)
 
-<details>
-<summary>Xem thêm hai sơ đồ rút gọn về kiến trúc và trình tự xử lý</summary>
+*Hình 5.1.2. Giao diện chia đôi đặt ảnh địa hình gốc cạnh mặt nạ phân vùng của mô hình.*
 
-![Kiến trúc AWS](../../../images/5-Workshop/guides/01-vi.svg)
+| Lớp dữ liệu | Ý nghĩa |
+|---|---|
+| **Mặt nạ** | Mã lớp tại từng điểm ảnh: 0 là đất, 1 là đá gốc, 2 là cát và 3 là đá lớn. |
+| **Độ tin cậy** | Xác suất của lớp dự đoán sau khi hiệu chỉnh. |
+| **Entropy** | Giá trị cao khi mô hình gán xác suất gần nhau cho nhiều lớp. |
 
-![Một ảnh, một tác vụ](../../../images/5-Workshop/guides/02-vi.svg)
-
-</details>
-
-## 5.1.6 Kết quả cần đạt {#part-5-1-6}
-
-Sau bài thực hành, hãy dùng một mã tác vụ để trả lời ba câu hỏi. Worker đã đọc phiên bản ảnh nào? Bộ kết quả có đủ 13 tệp và khớp mã băm không? Tác vụ ECS đã dừng chưa? Cuối cùng, chọn một đường biên trên mặt nạ và giải thích vì sao bạn giữ hoặc sửa dự đoán đó.
-
-Dự trù 20 phút để đọc ví dụ hoặc 45–60 phút để lần theo một lượt trên môi trường đã chuẩn bị. Xem [cách ước tính chi phí](../5.8-cleanup-and-cost-management/) trước khi chạy trên AWS.
-
-**Tiếp theo · [5.2 Chuẩn bị môi trường và tài nguyên](../5.2-environment-and-resource-preparation/)**
+Dù có độ tin cậy cao, đường biên dự đoán vẫn có thể bám theo bóng đổ thay vì mép đá. Giao diện Local lưu riêng mặt nạ gốc và phần chỉnh sửa của người đánh giá. Bộ kết quả trên AWS giữ lại dự đoán ban đầu để [đối chiếu và đánh giá](../5.7-system-integration-and-testing/).
 
 **Tài liệu nền E1.72**
 

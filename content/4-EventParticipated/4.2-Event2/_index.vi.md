@@ -1,5 +1,5 @@
 ---
-title: "Event 2"
+title: "Sự kiện 2"
 date: 2026-12-12
 weight: 2
 chapter: false
@@ -8,32 +8,24 @@ pre: " <b> 4.2. </b> "
 
 # Cloud Ops: Enterprise in Action
 
-### Mục đích sự kiện
+**12/12/2026 · Bắt đầu lúc 09:00 · Tầng 26, Bitexco Financial Tower, TP. Hồ Chí Minh**
 
-Workshop làm rõ cách đội ngũ kỹ thuật duy trì sự an toàn, ổn định và khả năng quản lý của hệ thống cloud sau khi triển khai.
+### Khi một bản cập nhật gặp lỗi
 
-### Diễn giả
+Qua phần chia sẻ của Khiem, Luc, Khang và Hao, em thử nhìn một lần phát hành từ vị trí của người trực vận hành. Nếu số lỗi tăng ngay sau khi bật tính năng mới, đội trực cần biết cách hạn chế ảnh hưởng trong lúc tìm nguyên nhân.
 
-- Khiem
-- Luc
-- Khang
-- Hao
+| Thời điểm | Việc cần chuẩn bị |
+|---|---|
+| Trước khi phát hành | Rà soát rủi ro từ thư viện phụ thuộc và kiểm tra giới hạn tài nguyên. |
+| Khi mở tính năng | Dùng cờ tính năng để kiểm soát phạm vi áp dụng và theo dõi lỗi phát sinh. |
+| Khi cần khôi phục | Làm theo quy trình đã diễn tập, xác nhận dịch vụ hoạt động trở lại rồi mới chọn bước phù hợp để tự động hóa. |
 
-### Nội dung kỹ thuật nổi bật
+### Từ sơ đồ mạng đến tình huống mất kết nối
 
-- **Phát hành an toàn:** đánh giá lỗ hổng thư viện, giới hạn tài nguyên và lỗi phát sinh; kiểm soát triển khai bằng feature flag.
-- **Khôi phục hệ thống:** chuẩn hóa quy trình, kiểm thử khả năng xử lý sự cố và tự động hóa các bước khôi phục đã được kiểm chứng.
-- **Kết nối mạng:** so sánh VPC Peering với AWS Transit Gateway khi cần kết nối nhiều VPC.
-- **Tính sẵn sàng:** dự đoán sự cố tại Availability Zone và chuẩn bị phương án giảm ảnh hưởng.
+VPC Peering giúp em hình dung một đường kết nối trực tiếp giữa hai VPC. Khi số VPC tăng, việc theo dõi từng cặp kết nối trở nên phức tạp. AWS Transit Gateway cho phép quản lý các kết nối qua một đầu mối. Phần thảo luận về sự cố tại một Availability Zone gợi thêm một câu hỏi khi đọc sơ đồ mạng. Nếu một vùng khả dụng ngừng hoạt động, đường đi nào của dữ liệu vẫn còn dùng được?
 
-### Bài học rút ra
+### Áp dụng vào hàng đợi xử lý ảnh
 
-CloudOps không chỉ dừng lại ở việc triển khai thành công. Bảo mật, chi phí, giám sát và ứng phó sự cố cần được tích hợp vào quá trình vận hành hằng ngày.
+Với MarsTriage AI, em sẽ kiểm tra cùng một mã tác vụ ở hai nơi. Nhật ký CloudWatch cho biết worker đã chạy đến bước nào, còn bản ghi DynamoDB cho biết trạng thái mà giao diện có thể hiển thị. Nếu hàng đợi SQS trống, em vẫn cần đối chiếu kết quả trên S3 trước khi kết luận ảnh đã được xử lý thành công.
 
-### Trải nghiệm tại sự kiện
-
-Các tình huống thực tế giúp em kết nối kiến thức về mạng AWS và độ tin cậy với quyết định vận hành. Đối với MARSTRIAGE-AI, những bài học này hữu ích khi giám sát các dịch vụ phụ thuộc, giới hạn quyền truy cập và chuẩn bị phương án phục hồi trước khi mở rộng triển khai.
-
-### Hình ảnh sự kiện
-
-![Ảnh tại sự kiện 2](../../../images/4-EventParticipated/event-2.png)
+![Năm thành viên chụp ảnh tại Cloud Ops](../../../images/4-EventParticipated/cloudops-group.png)

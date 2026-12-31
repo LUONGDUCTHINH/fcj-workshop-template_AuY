@@ -8,32 +8,24 @@ pre: " <b> 4.2. </b> "
 
 # Cloud Ops: Enterprise in Action
 
-### Event Objective
+**12 December 2026 · Starts at 09:00 · Level 26, Bitexco Financial Tower, Ho Chi Minh City**
 
-The workshop examined how engineering teams keep cloud applications secure, available and manageable after deployment.
+### When a release goes wrong
 
-### Speakers
+Khiem, Luc, Khang and Hao encouraged me to think through a release from the perspective of the engineer on call. If errors spike as soon as a feature goes live, how can the team limit the impact while investigating?
 
-- Khiem
-- Luc
-- Khang
-- Hao
+| Stage | What I would prepare |
+|---|---|
+| Before release | Review dependency risks and check resource limits. |
+| During rollout | Use a feature flag to control exposure and watch for new errors. |
+| During recovery | Follow a rehearsed procedure and verify service health before choosing steps to automate. |
 
-### Technical Highlights
+### Reading a network diagram during an outage
 
-- **Release safety:** assess dependency vulnerabilities, capacity limits and regressions; control rollouts using feature flags.
-- **Operational recovery:** standardize procedures, test failure handling and automate proven recovery steps.
-- **Network connectivity:** compare VPC Peering with AWS Transit Gateway when connecting multiple VPCs.
-- **Availability:** anticipate Availability Zone disruptions and prepare ways to reduce their impact.
+VPC Peering gives two VPCs a direct connection. As the network grows, keeping track of each pair gets harder. AWS Transit Gateway provides a central place to manage those connections. The discussion of Availability Zone failures gave me a useful way to read a network diagram. Which paths would still carry traffic if one zone went offline?
 
-### Key Takeaways
+### Checking the image queue
 
-Reliable CloudOps requires more than successful deployment. Security, cost awareness, monitoring and incident response must be built into day-to-day operations.
+For MarsTriage AI, I would look up the same job ID in two places. CloudWatch logs show how far the worker got, while DynamoDB holds the status available to the dashboard. Even if the SQS queue is empty, I would still check the output files in S3 before reporting success.
 
-### Event Experience
-
-The practical scenarios helped me connect AWS networking and reliability concepts with operational decisions. For MARSTRIAGE-AI, these lessons are relevant to monitoring service dependencies, limiting access and planning recovery before expanding deployment.
-
-### Event Photos
-
-![Photo from the event 2](../../images/4-EventParticipated/event-2.png)
+![Five attendees at Cloud Ops](../../images/4-EventParticipated/cloudops-group.png)

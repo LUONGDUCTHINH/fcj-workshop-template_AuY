@@ -1,34 +1,26 @@
 ---
-title: "Triển khai backend với AWS Lambda và API Gateway"
+title: "Xác thực và quản lý công việc"
 weight: 3
 chapter: false
 pre: " <b> 5.3. </b> "
 aliases: ["/vi/5-workshop/5.3-deploy-backend-ec2/"]
 ---
 
-**Đi tới mục** [5.3.1](#part-5-3-1) · [5.3.2](#part-5-3-2) · [5.3.3](#part-5-3-3) · [5.3.4](#part-5-3-4) · [5.3.5](#part-5-3-5) · [5.3.6](#part-5-3-6)
+Trong MarsTriage AI, tải ảnh lên và tiếp nhận ảnh để phân tích là hai thời điểm khác nhau. API tạo bản ghi công việc trước. Chỉ khi ảnh đã qua xác minh, hệ thống mới giữ lượt xử lý và tính vào hạn mức trong ngày.
 
-## 5.3.1 API nên xử lý đến đâu? {#part-5-3-1}
+[Đăng nhập và Lambda](#part-5-3-1) · [Yêu cầu HTTP](#part-5-3-2) · [Bản ghi tác vụ](#part-5-3-3)
 
-Giả sử người dùng gửi ảnh 6 MiB rồi tải lại trang khi mô hình đang khởi động. Nếu API giữ kết nối đến cuối quá trình, người dùng phải chờ cả thời gian khởi động container. Ở đây API trả về mã tác vụ. Mỗi lần hỏi tiến độ, hệ thống đọc trạng thái đã lưu. Ảnh được chuyển thẳng tới S3, vì vậy Lambda xử lý yêu cầu không cần chuyển tiếp từng byte ảnh.
+## 5.3.1 Xác thực danh tính và các hàm Lambda {#part-5-3-1}
 
-API Gateway ghép phương thức HTTP với đường dẫn, xác minh token rồi gọi Lambda. Lambda chạy hàm xử lý tương ứng. Máy chủ web trên EC2 cũng có thể cung cấp các API này, nhưng nhóm sẽ phải duy trì môi trường chạy, năng lực phục vụ và cập nhật máy chủ giữa các lượt truy cập. E1 giao phần vận hành API cho dịch vụ quản lý và vẫn tự kiểm soát container suy luận.
+Amazon Cognito xử lý đăng nhập bằng OAuth 2.0 với PKCE. Trình duyệt giữ token trong bộ nhớ. Cognito chuyển hướng người dùng về URL đã đăng ký, gồm máy chủ, cổng và đường dẫn của ứng dụng.
 
-## 5.3.2 Cognito và quyền sở hữu tác vụ {#part-5-3-2}
+![Luồng đăng nhập Cognito, xác thực token và kiểm tra chủ sở hữu](../../../images/5-Workshop/guides/03-vi.svg)
 
-![Xác thực và API](../../../images/5-Workshop/guides/03-vi.svg)
+*Hình 5.3.1. Cognito xác thực người dùng. API Gateway kiểm tra token trước khi chuyển yêu cầu đến Lambda.*
 
-*Hình 3. Sau khi xác minh token, API vẫn kiểm tra chủ sở hữu. Nhánh đỏ là yêu cầu bị từ chối. URL đã ký chỉ dùng để tải ảnh lên.*
+API Gateway kiểm tra bên phát hành và đối tượng nhận JWT. Sau đó, Review API xác định người gửi có quyền truy cập công việc hay không. Token hợp lệ không cho phép người dùng xem kết quả của người khác.
 
-1. Trong Cognito, tìm **User Pool** của môi trường. Đây là nơi quản lý người dùng và xác định bên phát hành token. Mở **App Client** của trình duyệt và so sánh URL chuyển hướng với tên miền, cổng và đường dẫn thật. Chỉ cần sai cổng là trình duyệt có thể không quay lại ứng dụng sau đăng nhập.
-2. Với PKCE, trình duyệt tạo một chuỗi xác minh, gửi giá trị thử thách dẫn xuất từ chuỗi đó rồi trình chuỗi gốc khi đổi mã ủy quyền lấy token. Ứng dụng giữ token trong bộ nhớ. Hãy đăng nhập từ giao diện và giữ tab mở trong lúc thực hành.
-3. Đối chiếu issuer và audience của bộ xác thực JWT với User Pool và App Client. Sau đó ứng dụng đối chiếu chủ sở hữu đã xác thực với mã băm cấu hình. Tài khoản hợp lệ vẫn có thể gặp `403`. Biết mã tác vụ chưa đủ để đọc kết quả.
-
-## 5.3.3 Triển khai và xác minh ba hàm xử lý {#part-5-3-3}
-
-1. Trong Lambda, tìm tiền tố `marstriage-ai-e1-dev-`. Xác định API (`review-api`), điều phối (`dispatcher`) và giám sát thời hạn (`deadline`).
-2. Trong `lambda.tf`, đối chiếu tệp ZIP, mã băm, vai trò và cấu hình của từng hàm với bản phát hành được duyệt. Kiểm tra bảng lưu tác vụ và bảng lưu đánh giá trong cấu hình DynamoDB.
-3. Chạy lại kiểm tra ở 5.2 nếu thay đổi cấu hình. Người vận hành rà soát kế hoạch Terraform của E1 trước khi triển khai. Dừng nếu kế hoạch thay thế bảng dữ liệu hoặc tác động môi trường E0.
+Ba hàm đảm nhiệm các phần việc khác nhau ở backend. Cấu hình gốc trong `lambda.tf` cùng với cấu hình kích hoạt trong `activation/main.tf` quyết định thời gian chờ và số lượt chạy đồng thời. Mã đóng gói E1.73 liên kết từng hàm với gói phát hành và giá trị băm tương ứng.
 
 | Hàm | Cấu hình cần đối chiếu | Bằng chứng sau khi chạy |
 |---|---|---|
@@ -36,13 +28,7 @@ API Gateway ghép phương thức HTTP với đường dẫn, xác minh token r�
 | Dispatcher | 256 MiB, 900 giây khi E1.73 hoạt động. Gửi mã và khởi chạy tác vụ. | Tác vụ ECS khớp mã và trạng thái điều phối cuối. |
 | Deadline | 128 MiB, tối đa 180 giây mỗi lượt gọi. Kiểm tra độc lập theo lịch. | Tín hiệu giám sát gắn với lượt đặt chỗ hiện tại. |
 
-Đọc `lambda.tf` cùng `activation/main.tf`. Cấu hình gốc có thể hiển thị timeout hoặc giới hạn đồng thời khác lúc kích hoạt. Đối chiếu tên hàm và mã băm gói do `ondemand/package.py` tạo, rồi xem thay đổi về quyền thực thi, biến môi trường và số lượt chạy đồng thời. Người vận hành triển khai cấu hình đã duyệt. Kiểm tra lại giá trị đang áp dụng trong **Configuration** trước khi tiếp nhận yêu cầu.
-
-API có thể gọi Dispatcher mà không cần trực tiếp chạy ECS. Dispatcher cần đúng task definition, cluster và các vai trò được phép chuyển cho ECS. Khi gặp lỗi quyền, hãy tìm hàm phát sinh lỗi trước khi cân nhắc sửa chính sách.
-
-### Thực hành · Đối chiếu bản phát hành mà không gọi hàm
-
-Lệnh sau chỉ đọc các trường được chọn. Đối chiếu từng dòng với bảng trên. Nếu Dispatcher hiển thị 60 giây, kiểm tra xem bạn có đang xem cấu hình gốc chưa kích hoạt hay không. Xác minh trạng thái môi trường trước khi thử gửi ảnh.
+Truy vấn chỉ đọc dưới đây trả về tên hàm xử lý, bộ nhớ và thời gian chờ của phiên bản đã triển khai. Các trường này giúp phân biệt cấu hình thực tế với giá trị mặc định trong mã nguồn.
 
 ```sh
 for suffix in review-api dispatcher deadline; do
@@ -54,13 +40,9 @@ for suffix in review-api dispatcher deadline; do
 done
 ```
 
-Đọc `services/research_v1/ondemand/package.py` trước khi đối chiếu mã băm. Script kiểm tra các ZIP gốc rồi bổ sung module On-demand tương ứng. Sửa tệp Python trong thư mục làm việc chưa thay đổi Lambda đang chạy. Gói triển khai phải chứa module mới và chọn đúng hàm xử lý. Nếu mã nguồn đúng mà API vẫn trả HOLD, hãy kiểm tra handler đã triển khai và cấu hình kích hoạt trước.
+## 5.3.2 Yêu cầu và phản hồi của API {#part-5-3-2}
 
-## 5.3.4 Cấu hình HTTP API và lần theo một lượt gửi {#part-5-3-4}
-
-1. Mở `integration/web.tf`. Xác định HTTP API, Lambda integration và JWT authorizer. Đối chiếu issuer và audience với Cognito, rồi kiểm tra CORS cho đúng địa chỉ giao diện.
-2. Tìm bốn tuyến On-demand dưới đây trong cấu hình API. Các tuyến đánh giá là phần riêng của thiết kế E1.
-3. Đăng nhập bằng Cognito PKCE. Khi gửi ảnh, trình duyệt tạo mã mới bắt đầu bằng `e173`. Kiểm tra phản hồi cấp URL tải lên có thời hạn.
+Bốn tuyến API của E1.73 lần lượt đảm nhiệm việc tạo công việc, xác nhận tải lên, cung cấp trạng thái và trả kết quả. Nhờ nhận mã công việc ngay từ đầu, giao diện có thể truy vấn cùng một bản ghi mà không cần giữ kết nối HTTP trong suốt quá trình phân tích.
 
 ```text
 POST /web/jobs
@@ -69,39 +51,19 @@ GET  /web/jobs/{job_id}
 GET  /web/jobs/{job_id}/results
 ```
 
-Tải ảnh lên S3 giữa hai lệnh POST. Với lỗi xác thực, kiểm tra phiên và quyền trước khi thử lại. Không ghi token hoặc URL có chữ ký vào báo cáo.
+![Các tuyến API Gateway sử dụng trình xác thực JWT](../../../images/5-Workshop/api-authorization.png)
 
-![Các tuyến API được bảo vệ bằng JWT](../../../images/5-Workshop/api-authorization.png)
+*Hình 5.3.2. API Gateway dùng trình xác thực JWT để bảo vệ các tuyến API quản lý công việc trong hình.*
 
-| Bước | Nội dung cần xem tại thẻ Network của trình duyệt |
+| Yêu cầu | Phản hồi hoặc tác động |
 |---|---|
-| Tạo | Phản hồi có `UPLOAD_PENDING`, mã tác vụ và hướng dẫn PUT tạm thời. Bước này chưa cần worker. |
-| PUT tới S3 | Kiểm tra khóa đối tượng, MIME và số byte. Máy chủ nhận ảnh khác với máy chủ API. |
-| Xác nhận | Sau khi tiếp nhận, API trả `UPLOADED` và `input_version_id`. |
-| Hỏi tiến độ | Mỗi phản hồi phải khớp mã tác vụ, checksum và phiên bản. Việc đọc tiến độ không tạo công việc mới. |
-| Kết quả | Sau khi thành công, đối chiếu bộ tệp với mục 5.7. |
+| Khởi tạo | API trả về `UPLOAD_PENDING`, mã công việc và URL PUT tạm thời. Tác vụ chưa khởi chạy. |
+| PUT lên S3 | Trình duyệt gửi dữ liệu đến đúng khóa trên máy chủ S3. |
+| Xác nhận | Khi tiếp nhận ảnh, API trả về `UPLOADED` và `input_version_id`. |
+| Trạng thái | Các lần truy vấn đều tham chiếu đến cùng công việc và phiên bản ảnh. |
+| Kết quả | Sau khi xử lý thành công, API cấp quyền truy cập [các tệp kết quả](../5.7-system-integration-and-testing/#part-5-7-3). |
 
-Trong API Gateway, theo **Routes → Integration** cho từng phương thức. Kiểm tra Lambda đích và stage đã triển khai. Đối chiếu nguồn được phép với đúng origin của trình duyệt. Nếu API hoạt động nhưng trình duyệt chặn PUT lên S3, hãy kiểm tra riêng CORS của bucket. Đọc phản hồi OPTIONS trước khi kết luận Lambda lỗi.
-
-## 5.3.5 DynamoDB và cập nhật có điều kiện {#part-5-3-5}
-
-![Trạng thái tác vụ và lượt chạy](../../../images/5-Workshop/guides/04-vi.svg)
-
-*Hình 4. Hai hàng trên mô tả tác vụ. Hàng cuối mô tả lượt chạy riêng, chỉ kết thúc khi đã xác nhận dừng. Thử lại cần một lượt nhận hợp lệ khác.*
-
-Trong **Explore items**, chọn bảng jobs và tra bằng khóa phân vùng `job_id`. Đọc `status`, `input_key`, `input_version_id` và `attempt_count` nếu có. Truy vấn trực tiếp bằng khóa phù hợp với việc đọc tiến độ nhiều lần. Lịch sử rà soát lưu riêng để việc sửa nhãn vẫn giữ được dự đoán ban đầu.
-
-Bảng điều phối dùng khóa `name`. Giao dịch tiếp nhận cập nhật tác vụ đang đợi, giữ lượt chạy duy nhất và tăng bộ đếm ngày cùng lúc. Giả sử hai trình duyệt nhận URL khi hệ thống đang rảnh. Cả hai có thể tải ảnh lên, nhưng điều kiện giao dịch chỉ cho phép một lượt chạy hoạt động. Trình duyệt còn lại cần đọc phản hồi trước khi thao tác tiếp.
-
-### Điều gì xảy ra khi qua ngày mới?
-
-Giả sử URL được cấp lúc 23:59 giờ Việt Nam. Trình duyệt hoàn tất PUT sau vài giây nhưng giao dịch chấp nhận ảnh diễn ra lúc 00:01. Lượt này được tính vào hạn mức mười lượt của ngày mới. Khi đối soát bộ đếm, dùng thời điểm tiếp nhận. Giờ đăng nhập và dòng cuối của nhật ký container không quyết định ngày tính lượt.
-
-Một ranh giới khác nằm giữa giao dịch cơ sở dữ liệu và lệnh gọi bất đồng bộ. Nếu API mất xác nhận tại đây, người dùng có thể thấy lỗi khi bộ đếm đã tăng. Hãy đọc tác vụ theo mã cũ và kiểm tra lượt chạy trước khi quyết định có nên gửi yêu cầu khác.
-
-## 5.3.6 Đọc phản hồi và chẩn đoán lỗi {#part-5-3-6}
-
-Ví dụ dưới đây mô tả cấu trúc yêu cầu ban đầu và phản hồi khi xác nhận tải xong. Kích thước, mã tác vụ và giá trị rút gọn chỉ để minh họa. Hãy để ứng dụng tính checksum từ tệp thực.
+API và bucket S3 có chính sách CORS riêng. Việc tạo công việc thành công chưa chứng minh trình duyệt có thể tải ảnh lên. Ví dụ dưới đây minh họa hai lần trao đổi với API trước và sau khi truyền ảnh qua S3. Mã công việc là ví dụ và một số giá trị đã được rút gọn.
 
 ```http
 POST /web/jobs
@@ -118,15 +80,23 @@ HTTP/1.1 200 OK
 {"job_id":"e1730123456789abcdef0123456789ab","status":"UPLOADED","input_version_id":"…"}
 ```
 
-Để kiểm tra chỉ đọc trong Postman, dùng phiên OAuth đã cấu hình và gọi GET cho tác vụ hiện có của bạn. Đối chiếu trạng thái và phiên bản với trình duyệt. Trong môi trường kiểm thử, thử GET không kèm thông tin xác thực. Kết quả mong đợi là yêu cầu bị từ chối và không trả dữ liệu tác vụ.
-
-| Phản hồi | Cách xử lý |
+| Mã HTTP | Ý nghĩa trong E1.73 |
 |---|---|
-| 400 | Kiểm tra mã gồm `e173` và 28 ký tự thập lục phân viết thường. |
-| 401 / 403 | Kiểm tra đăng nhập, chủ sở hữu và máy chủ trả lỗi. |
-| 409 | Đọc thông báo để phân biệt ảnh không hợp lệ, yêu cầu trùng và lượt chạy đang bận. |
-| 429 | Đối chiếu hạn mức chung và ngày tiếp nhận theo UTC+7. |
-| 503 | Phân biệt HOLD và chưa xác nhận điều phối. Kiểm tra tác vụ cũ trước khi cân nhắc gửi mới. |
+| 400 | Yêu cầu không hợp lệ. Mã công việc gồm `e173` và 28 ký tự thập lục phân viết thường. |
+| 401 / 403 | Thiếu thông tin xác thực, thông tin không hợp lệ hoặc API hay S3 từ chối truy cập. |
+| 409 | Xung đột khi tải lên, yêu cầu trùng lặp hoặc lượt xử lý đang bận, tùy nội dung phản hồi. |
+| 429 | Hệ thống đã đạt hạn mức tiếp nhận chung trong ngày. |
+| 503 | Chế độ HOLD hoặc chưa xác nhận được việc điều phối. Công việc có thể đã được tiếp nhận. |
+
+## 5.3.3 Trạng thái công việc và hạn mức trong ngày {#part-5-3-3}
+
+![Các trạng thái công việc và lượt xử lý riêng trong DynamoDB](../../../images/5-Workshop/guides/04-vi.svg)
+
+*Hình 5.3.3. DynamoDB lưu riêng trạng thái công việc và lượt xử lý dùng chung. Công việc có thể hoàn tất trước khi hệ thống giải phóng lượt xử lý.*
+
+Bảng công việc dùng `job_id` làm khóa. Các trường `status`, `input_key`, `input_version_id` và `attempt_count` cho biết tiến độ xử lý ứng với phiên bản ảnh nào. Lịch sử hiệu chỉnh được lưu riêng để giữ nguyên dự đoán gốc khi người đánh giá sửa nhãn.
+
+Bảng điều phối dùng `name` làm khóa. Trong cùng một giao dịch, DynamoDB ghi nhận phiên bản ảnh, giữ lượt xử lý và tăng bộ đếm. Nếu ảnh bắt đầu tải lên lúc 23:59 nhưng được tiếp nhận lúc 00:01 thì lượt này thuộc ngày mới theo giờ Việt Nam (UTC+7). Giao dịch vẫn có hiệu lực ngay cả khi trình duyệt không nhận được phản hồi.
 
 **Tài liệu nền E1.72**
 

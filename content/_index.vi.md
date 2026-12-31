@@ -7,6 +7,7 @@ chapter: false
 
 # Báo cáo thực tập
 
+{{< student-profile >}}
 **Sinh viên** · Lương Đức Thịnh
 
 **Trường** · Greenwich Việt Nam
@@ -19,6 +20,7 @@ chapter: false
 
 **Thời gian thực tập** · 14/10/2026 – 31/12/2026
 
+{{< /student-profile >}}
 ## MarsTriage AI
 
 Dự án sử dụng AI để phân vùng địa hình trên ảnh sao Hỏa. Trong phần thực hành, bạn có thể so sánh ảnh gốc với kết quả phân vùng, tìm những vùng mô hình chưa chắc chắn và lưu bản hiệu chỉnh riêng.

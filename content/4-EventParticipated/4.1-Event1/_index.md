@@ -1,6 +1,6 @@
 ---
 title: "Event 1"
-date: 2026-10-24
+date: 2026-10-21
 weight: 1
 chapter: false
 pre: " <b> 4.1. </b> "
@@ -8,28 +8,20 @@ pre: " <b> 4.1. </b> "
 
 # First Cloud AI Journey Meetup
 
-### Purpose of the Event
+**21 October 2026 · 09:00–12:00 · Level 26, Bitexco Financial Tower, Ho Chi Minh City**
 
-The meetup brought together cloud engineers, technology leaders and students to explore practical AWS and AI agent applications.
+### A pause on the phone
 
-### Speakers and Key Highlights
+During Kiệt Trần’s Vietnamese voice assistant demo for Revve AI, I paid attention to the silence between the caller’s last word and the assistant’s reply. If the pause stretches out, the caller may repeat the question, unsure whether the system heard it. That small moment made latency tangible for me.
 
-- **Kiệt Trần (Revve AI) – Voice AI contact center:** a Vietnamese voice-agent demonstration illustrated the importance of low response latency and natural conversation.
-- **Long Huỳnh (Styl Solution) – AWS Resource Access Manager:** resource sharing across AWS accounts and the relationship between IAM policies and service control policies.
-- **Thịnh Nguyễn (Styl Solution) – AWS security testing:** incorporating infrastructure-code reviews into development workflows and assessing applications before production.
-- **Xuân An (AWS Student Builder Group HCMUTE) – Amazon Bedrock AgentCore:** deploying agents and managing short- and long-term memory.
-- **Khoa Kiều (ACB) and Nghi Danh (AWS Community Builder) – Kiro Crew:** AI-assisted code review, context-window management, artifacts and safeguards for agent actions.
+### Who can do what?
 
-### Key Takeaways
+Long Huỳnh and Thịnh Nguyễn from Styl Solution approached access and safety from different angles. Long explained how AWS Resource Access Manager shares resources across accounts and how to read IAM permissions alongside service control policies. Thịnh discussed when to review infrastructure code and test applications before release.
 
-- Responsive voice AI needs more than a capable language model: latency and the full conversation pipeline matter.
-- Cloud resource sharing requires clear permission boundaries.
-- AI coding agents need controlled access, reliable context and safeguards against destructive actions or secret exposure.
+For an AI agent, I also need to decide what information it should retain. Xuân An (AWS Student Builder Group HCMUTE) covered memory within and across sessions in Amazon Bedrock AgentCore. Khoa Kiều (ACB) and Nghi Danh (AWS Community Builder) showed how to select context for a Kiro Crew code review and keep its findings available for human inspection.
 
-### Event Experience
+### A review task for MarsTriage AI
 
-The live Vietnamese phone-call demonstration and the technical Q&A made the concepts easier to understand. The Kiro Crew session was especially useful because it showed how AI support can fit into software engineering while keeping developers responsible for verification and security. The meetup also encouraged me to engage more actively with the cloud community.
+If I asked an agent to investigate an image processing failure, I would start with a job ID and a short log excerpt stripped of sensitive details. I could then review the proposed fix before deciding whether the infrastructure needs to change.
 
-### Event Photos
-
-![Photo from the event 1](../../images/4-EventParticipated/event-1.png)
+![Group photo at First Cloud AI Journey Meetup](../../images/4-EventParticipated/meetup-group.png)
